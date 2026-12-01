@@ -63,6 +63,15 @@ public class BidService {
             throw new IllegalArgumentException("Le montant de l'enchère doit être positif.");
         }
 
+        if (auction.getNeed() == null || auction.getNeed().getMaxPrice() == null
+                || auction.getNeed().getMaxPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Cette enchère ne définit pas de montant maximum valide.");
+        }
+
+        if (amount.compareTo(auction.getNeed().getMaxPrice()) > 0) {
+            throw new IllegalArgumentException("Le montant de l'offre ne doit pas dépasser le montant maximum défini sur l'enchère.");
+        }
+
         User bidder = userRepository.findById(bidderId)
                 .orElseThrow(() -> new IllegalArgumentException("Utilisateur introuvable: " + bidderId));
 
@@ -81,14 +90,6 @@ public class BidService {
 
         AbstractProduct product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Produit introuvable: " + productId));
-
-        Bid highestBid = bidRepository.findByAuctionId(auctionId).stream()
-                .max((b1, b2) -> b1.getAmount().compareTo(b2.getAmount()))
-                .orElse(null);
-
-        if (highestBid != null && amount.compareTo(highestBid.getAmount()) <= 0) {
-            throw new IllegalArgumentException("Le montant doit être strictement supérieur au prix actuel de l'enchère.");
-        }
 
         Bid bid = new Bid();
         bid.setAuction(auction);
