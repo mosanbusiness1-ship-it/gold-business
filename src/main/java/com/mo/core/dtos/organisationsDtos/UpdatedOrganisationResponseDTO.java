@@ -31,6 +31,9 @@ public class UpdatedOrganisationResponseDTO {
 
     private String category; // phone, food, pc, fashion, realestate, service, etc.
 
+    @JsonProperty("phone_number")
+    private String phoneNumber;
+
     private OrganisationVisibility visibility = OrganisationVisibility.PRIVATE; // visibility: PUBLIC / PRIVATE / PROTECTED
     
     @JsonProperty("join_token")

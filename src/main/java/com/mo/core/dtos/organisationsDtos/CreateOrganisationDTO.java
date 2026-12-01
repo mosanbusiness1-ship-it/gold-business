@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.mo.core.enums.OrganisationType;
 import com.mo.core.enums.OrganisationVisibility;
+import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
 @Data
@@ -54,4 +55,7 @@ public class CreateOrganisationDTO {
     @JsonProperty("restricted_to_admins_only")
     private boolean restrictedToAdminsOnly;
     
+    @JsonProperty("phone_number")
+    @Pattern(regexp = "\\+?[0-9]{7,15}", message = "Phone number format invalid")
+    private String phoneNumber;
 }

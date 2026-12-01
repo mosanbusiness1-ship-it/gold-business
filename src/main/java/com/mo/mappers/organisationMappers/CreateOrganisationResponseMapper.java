@@ -32,6 +32,7 @@ public interface CreateOrganisationResponseMapper extends BaseMapper<Organisatio
     @Mapping(target = "verified", source = "verified")
     @Mapping(target = "createdAt", source = "createdAt")
     @Mapping(target = "updatedAt", source = "updatedAt")
+    @Mapping(target = "phoneNumber", source = "phoneNumber")
     CreateOrganisationResponseDTO toDto(Organisation entity);
 
     @Mapping(target = "name", source = "name")
@@ -42,6 +43,7 @@ public interface CreateOrganisationResponseMapper extends BaseMapper<Organisatio
     @Mapping(target = "requiresApproval", source = "requiresApproval")
     @Mapping(target = "restrictedToAdminsOnly", source = "restrictedToAdminsOnly")
     @Mapping(target = "verified", source = "verified")
+    @Mapping(target = "phoneNumber", source = "phoneNumber")
     @Mapping(target = "owner", expression = "java(dto.getOwnerId() != null ? com.mo.auth.User.builder().id(dto.getOwnerId()).build() : null)")
     Organisation toEntity(CreateOrganisationDTO dto);
 }

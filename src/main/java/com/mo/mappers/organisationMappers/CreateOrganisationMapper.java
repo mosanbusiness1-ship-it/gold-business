@@ -18,9 +18,11 @@ import com.mo.mappers.UserMapper;
 public interface CreateOrganisationMapper extends BaseMapper<Organisation, CreateOrganisationDTO>{
 
     @Mapping(target = "ownerId", expression = "java(entity.getOwner() != null ? entity.getOwner().getId() : null)")
+    @Mapping(target = "phoneNumber", source = "phoneNumber")
     CreateOrganisationDTO toDto(Organisation entity);
 
     @Mapping(target = "owner", expression = "java(dto.getOwnerId() != null ? com.mo.auth.User.builder().id(dto.getOwnerId()).build() : null)")
+    @Mapping(target = "phoneNumber", source = "phoneNumber")
     Organisation toEntity(CreateOrganisationDTO dto);
 
 }

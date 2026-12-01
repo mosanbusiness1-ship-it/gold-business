@@ -43,6 +43,9 @@ public class CreateOrganisationResponseDTO {
     
     private String category;
 
+    @JsonProperty("phone_number")
+    private String phoneNumber;
+
     @JsonProperty("logo_url")
     private String logoUrl;
 

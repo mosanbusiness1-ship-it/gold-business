@@ -24,6 +24,7 @@ public interface OrgProductMapper extends BaseMapper<Organisation, OrganisationD
     @Mapping(target = "childrenIds", expression = "java(entity.getChildren() == null ? java.util.Collections.emptyList() : entity.getChildren().stream().map(c -> c.getId()).collect(java.util.stream.Collectors.toList()))")
     @Mapping(target = "needIds", expression = "java(entity.getNeeds() == null ? java.util.Collections.emptySet() : entity.getNeeds().stream().map(n -> n.getId()).collect(java.util.stream.Collectors.toSet()))")
     @Mapping(target = "auctionIds", ignore = true)
+    @Mapping(target = "phoneNumber", source = "phoneNumber")
     OrganisationDTO toDto(Organisation entity);
 
     Organisation toEntity(OrganisationDTO dto);

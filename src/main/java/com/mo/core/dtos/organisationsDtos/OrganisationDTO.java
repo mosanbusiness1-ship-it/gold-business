@@ -31,6 +31,7 @@ public record OrganisationDTO(
     Long id,
     String name,
     OrganisationType type,
+    String phoneNumber,
     Set<Long> productIds,
     List<Long> childrenIds,
     Set<Long> needIds,

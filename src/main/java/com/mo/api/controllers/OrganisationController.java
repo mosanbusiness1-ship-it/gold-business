@@ -156,6 +156,7 @@ public class OrganisationController {
                 organisation.getId(),
                 organisation.getName(),
                 organisation.getType(),
+                organisation.getPhoneNumber(),
                 productIds,
                 childIds,
                 needIds,
@@ -178,7 +179,7 @@ public class OrganisationController {
         )
     )
     public ResponseEntity<CreateOrganisationResponseDTO> createOrganisation(
-            @RequestBody CreateOrganisationDTO createOrganisationDTO,
+            @RequestBody @Valid CreateOrganisationDTO createOrganisationDTO,
             @RequestParam @io.swagger.v3.oas.annotations.Parameter(description = "Owner user id", example = "1", required = true) Long ownerId) {
     	createOrganisationDTO.setOwnerId(ownerId);
         Organisation createdOrg = organisationService.createOrganisation(createOrganisationDTO);

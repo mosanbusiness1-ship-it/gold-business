@@ -284,11 +284,18 @@ public class OrganisationService {
         if (organisationDetails.getCategory() != null && !organisationDetails.getCategory().isBlank()) {
             organisation.setCategory(organisationDetails.getCategory());
         }
-        if (organisationDetails.getVisibility() != null) {
-            organisation.setVisibility(organisationDetails.getVisibility());
+        if (organisationDetails.getPhoneNumber() != null) {
+            String phoneNumber = organisationDetails.getPhoneNumber().trim();
+            if (!phoneNumber.isBlank() && !phoneNumber.matches("\\+?[0-9]{7,15}")) {
+                throw new IllegalArgumentException("Phone number format invalid");
+            }
+            organisation.setPhoneNumber(phoneNumber.isBlank() ? null : phoneNumber);
         }
         if (organisationDetails.getLogoUrl() != null) {
             organisation.setLogoUrl(organisationDetails.getLogoUrl().isBlank() ? null : organisationDetails.getLogoUrl());
+        }
+        if (organisationDetails.getVisibility() != null) {
+            organisation.setVisibility(organisationDetails.getVisibility());
         }
         organisation.setUpdatedAt(LocalDateTime.now());
 

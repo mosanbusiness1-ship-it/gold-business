@@ -65,6 +65,9 @@ public class Organisation {
     @Column(nullable = false, length = 100)
     private String category; // phone, food, pc, fashion, realestate, service, etc.
 
+    @Column(name = "phone_number", length = 20)
+    private String phoneNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
