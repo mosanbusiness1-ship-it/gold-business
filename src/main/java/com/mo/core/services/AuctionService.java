@@ -60,7 +60,6 @@ public class AuctionService {
     }
 
     public CreateAuctionDTO create(Auction auction) {
-    	auction.setActived(true);
         Auction saved = auctionRepository.save(auction);
         return toDTO(saved);
     }

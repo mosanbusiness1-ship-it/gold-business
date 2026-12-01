@@ -41,7 +41,7 @@ import lombok.Data;
 public class AuctionRequest {
     private LocalDateTime startedAt;
     private LocalDateTime endAt;
-    private boolean isActived;
+    private boolean isActived = true;
     private Long userId;
 
     private AbstractUserNeedDto need;

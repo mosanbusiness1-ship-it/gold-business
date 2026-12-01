@@ -76,7 +76,7 @@ public class Auction {
     //@JsonProperty("end_at")
     private LocalDateTime endAt;
 
-    private boolean isActived;
+    private boolean isActived = true;
 
     @Convert(converter = JsonMapConverter.class)
     @jakarta.persistence.Column(name = "technical_sheet", columnDefinition = "TEXT")
