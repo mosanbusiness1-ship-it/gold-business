@@ -47,5 +47,10 @@ public class GlobalExceptionHandler {
                       .collect(Collectors.joining("; "));
     return buildResponse(HttpStatus.BAD_REQUEST, "Erreur de validation : " + errors);
 }
+    
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiError> handleIllegalState(IllegalStateException ex) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
 }
 
