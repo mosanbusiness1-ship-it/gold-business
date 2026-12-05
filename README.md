@@ -78,9 +78,11 @@ Cette application utilise plusieurs services externes : PostgreSQL, Kafka, Elast
 La configuration par défaut est dans `src/main/resources/application.properties` :
 
 ```properties
-spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:h2:mem:gold_business;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
-spring.datasource.username=${SPRING_DATASOURCE_USERNAME:sa}
-spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:}
+spring.datasource.url=${SPRING_DATASOURCE_URL}
+spring.datasource.driver-class-name=${SPRING_DATASOURCE_DRIVER:org.postgresql.Driver}
+spring.datasource.username=${SPRING_DATASOURCE_USERNAME}
+spring.datasource.password=${SPRING_DATASOURCE_PASSWORD}
+spring.jpa.database-platform=${SPRING_JPA_DIALECT:org.hibernate.dialect.PostgreSQLDialect}
 ```
 
 ### Démarrer PostgreSQL en local
@@ -106,7 +108,9 @@ Lancer PostgreSQL :
 docker compose up -d postgres
 ```
 
-Si vous n'avez pas Docker (ou ne voulez pas lancer Postgres), la configuration ci-dessus utilise H2 en mémoire par défaut : l'application démarrera sans base externe.
+Si vous n'avez pas Docker (ou ne voulez pas lancer Postgres), utilisez un autre PostgreSQL local ou configurez les variables vers une base Neon.
+
+H2 n’est pas utilisé comme fallback par l’application : il peut uniquement servir dans des tests explicitement isolés.
 
 Pour repasser à PostgreSQL ultérieurement :
 
