@@ -82,4 +82,16 @@ public class ServiceNeedDto extends AbstractUserNeedDto {
     @JsonProperty("available_after")
     private LocalDateTime availableAfter;
 
+    @JsonProperty("service_area_radius_km")
+    private Double serviceAreaRadiusKm;
+
+    @JsonProperty("preferred_languages")
+    private List<String> preferredLanguages = new ArrayList<>();
+
+    @JsonProperty("minimum_provider_rating")
+    private Double minimumProviderRating;
+
+    @JsonProperty("cancellation_policy_preference")
+    private String cancellationPolicyPreference;
+
 }

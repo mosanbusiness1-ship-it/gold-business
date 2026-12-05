@@ -16,9 +16,13 @@ import com.mo.mappers.UserMapper;
 	)
 public interface FashionNeedMapper extends BaseMapper<FashionNeed, FashionNeedDto> {
     // Les méthodes sont héritées de BaseMapper:
+	@Mapping(target = "brand", source = "fashionBrand")
+	@Mapping(target = "color", source = "fashionColor")
 	@Mapping(target = "userId", expression = "java(entity.getUser() != null ? entity.getUser().getId() : null)")
 	FashionNeedDto toDto(FashionNeed entity);
 
+	@Mapping(target = "fashionBrand", source = "brand")
+	@Mapping(target = "fashionColor", source = "color")
 	@Mapping(target = "user", expression = "java(dto.getUserId() != null ? com.mo.auth.User.builder().id(dto.getUserId()).build() : null)")
 	FashionNeed toEntity(FashionNeedDto dto);
 }

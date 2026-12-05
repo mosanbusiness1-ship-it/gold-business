@@ -45,4 +45,18 @@ public class ElectronicNeedDto extends AbstractUserNeedDto {
     @JsonProperty("warranty_period")
     private String warrantyPeriod;
 
+    @JsonProperty("min_storage_gb")
+    private Integer minStorageGB;
+
+    @JsonProperty("min_ram_gb")
+    private Integer minRAMGB;
+
+    @JsonProperty("preferred_os")
+    private String preferredOS;
+
+    @JsonProperty("max_age_years")
+    private Integer maxAgeYears;
+
+    @JsonProperty("warranty_required")
+    private Boolean warrantyRequired;
 }

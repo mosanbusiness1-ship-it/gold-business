@@ -65,4 +65,21 @@ public class RealEstateNeedDto extends AbstractUserNeedDto {
     @JsonProperty("energy_class")
     private String energyClass;
 
+    @JsonProperty("move_in_date")
+    private java.time.LocalDate moveInDate;
+
+    @JsonProperty("max_hoa_fee")
+    private java.math.BigDecimal maxHOAFee;
+
+    @JsonProperty("min_bedrooms")
+    private Integer minBedrooms;
+
+    @JsonProperty("preferred_neighborhoods")
+    private java.util.List<String> preferredNeighborhoods = new java.util.ArrayList<>();
+
+    @JsonProperty("school_district")
+    private String schoolDistrict;
+
+    @JsonProperty("pet_friendly")
+    private Boolean petFriendly;
 }

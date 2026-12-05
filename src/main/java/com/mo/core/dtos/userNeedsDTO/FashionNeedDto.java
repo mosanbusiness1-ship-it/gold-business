@@ -51,4 +51,18 @@ public class FashionNeedDto extends AbstractUserNeedDto {
     @JsonProperty("target_gender")
     private String targetGender;
 
+    @JsonProperty("preferred_brands")
+    private List<String> preferredBrands = new ArrayList<>();
+
+    @JsonProperty("fit_preference")
+    private String fitPreference;
+
+    @JsonProperty("material_preference")
+    private String materialPreference;
+
+    @JsonProperty("style_tags")
+    private List<String> styleTags = new ArrayList<>();
+
+    @JsonProperty("gender_neutral")
+    private Boolean genderNeutral;
 }

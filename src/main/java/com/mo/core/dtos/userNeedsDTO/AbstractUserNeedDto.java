@@ -78,5 +78,17 @@ public abstract class AbstractUserNeedDto {
 
     @JsonProperty("technical_sheet")
     private Map<String, Object> technicalSheet;
+
+    @JsonProperty("auto_purchase")
+    private boolean autoPurchase;
+
+    @JsonProperty("notify_similar_products")
+    private boolean notifySimilarProducts = true;
+
+    @JsonProperty("mandatory_fields")
+    private List<String> mandatoryFields = new ArrayList<>();
+
+    @JsonProperty("important_fields")
+    private List<String> importantFields = new ArrayList<>();
 }
 

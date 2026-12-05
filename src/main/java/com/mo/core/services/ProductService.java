@@ -359,7 +359,7 @@ public class ProductService {
 	        case ELECTRONIC -> "electronic_need_documents";
 	        case FASHION -> "fashion_need_documents";
 	        case FOOD -> "food_need_documents";
-	        case REALESTATE -> "real_need_documents";
+	        case REALESTATE -> "real_estate_need_documents";
 	        case SERVICE -> "service_need_documents";
 	        default -> throw new IllegalArgumentException("Unknown product type: " + type);
 	    };

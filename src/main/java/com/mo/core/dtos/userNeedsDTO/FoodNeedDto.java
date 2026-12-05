@@ -1,12 +1,13 @@
 package com.mo.core.dtos.userNeedsDTO;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.mo.core.enums.FashionType;
-import com.mo.core.enums.NeedType;
+import com.mo.core.enums.FoodCategory;
 import com.mo.core.enums.SizeSystem;
 
 import lombok.AllArgsConstructor;
@@ -35,21 +36,32 @@ public class FoodNeedDto extends AbstractUserNeedDto {
     @JsonProperty("mandatory_fields")
     private List<String> mandatoryFields = new ArrayList<>();
 
-    @JsonProperty("fashion_type")
-    private FashionType fashionType;
+    @JsonProperty("food_category")
+    private FoodCategory foodCategory;
 
-    private String size;
+    @JsonProperty("expiry_date")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime expiryDate;
 
-    @JsonProperty("size_system")
-    private SizeSystem sizeSystem;
+    @JsonProperty("nutritional_info")
+    private String nutritionalInfo;
 
-    private String color;
+    private Boolean organic;
 
-    private String material;
+    @JsonProperty("gluten_free")
+    private Boolean glutenFree;
 
-    private String brand;
+    private Double weight;
 
-    @JsonProperty("target_gender")
-    private String targetGender;
+    @JsonProperty("dietary_restrictions")
+    private List<String> dietaryRestrictions = new ArrayList<>();
 
+    @JsonProperty("min_shelf_life_days")
+    private Integer minShelfLifeDays;
+
+    @JsonProperty("preferred_origin")
+    private String preferredOrigin;
+
+    @JsonProperty("delivery_temperature_required")
+    private String deliveryTemperatureRequired;
 }

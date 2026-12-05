@@ -54,4 +54,22 @@ public class VehicleNeedDto extends AbstractUserNeedDto {
 
     @JsonProperty("vin_number")
     private String vinNumber;
+
+    @JsonProperty("max_mileage")
+    private Double maxMileage;
+
+    @JsonProperty("preferred_transmission")
+    private String preferredTransmission;
+
+    @JsonProperty("min_year")
+    private Integer minYear;
+
+    @JsonProperty("vehicle_condition_preferred")
+    private String vehicleConditionPreferred;
+
+    @JsonProperty("location_radius_km")
+    private Double locationRadiusKm;
+
+    @JsonProperty("accept_imported")
+    private Boolean acceptImported;
 }
