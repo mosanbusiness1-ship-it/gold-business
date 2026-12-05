@@ -2,6 +2,7 @@ package com.mo.core.visitors.need_visitors;
 
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -51,6 +52,7 @@ public class UserNeedMatchingVisitor implements UserNeedVisitor<Criteria> {
     public Criteria visit(ElectronicNeed need) {
         Criteria criteria = new Criteria("type").is("ELECTRONIC");
 
+        // Identifiants principaux : ils sont suffisamment discriminants pour retrouver les produits compatibles.
         if (need.getElectronicBrand() != null)
             criteria = criteria.and("brand").is(need.getElectronicBrand());
 
@@ -60,11 +62,16 @@ public class UserNeedMatchingVisitor implements UserNeedVisitor<Criteria> {
         if (need.getElectronicType() != null)
             criteria = criteria.and("electronic_type").is(need.getElectronicType().name());
 
-        if (need.getWarrantyPeriod() != null)
+        // Les champs optionnels ne doivent pas exclure un produit lorsqu'ils ne sont pas déclarés obligatoires.
+        List<String> mandatory = need.getMandatoryFields() == null
+                ? List.of()
+                : need.getMandatoryFields().stream().filter(Objects::nonNull).map(String::toLowerCase).toList();
+
+        if (mandatory.contains("warranty_period") && need.getWarrantyPeriod() != null)
             criteria = criteria.and("warranty_period").is(need.getWarrantyPeriod());
 
-        if (need.getSpecifications() != null)
-            criteria = criteria.and("specifications").is(need.getSpecifications());
+        if (mandatory.contains("specifications") && need.getSpecifications() != null)
+            criteria = criteria.and("specifications").matches(need.getSpecifications());
 
         if (need.getMaxPrice() != null)
             criteria = criteria.and("price").lessThanEqual(need.getMaxPrice());
