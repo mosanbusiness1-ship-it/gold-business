@@ -537,6 +537,12 @@ public class OrganisationController {
         AbstractProduct createdProduct = productService.createFromDto(productDto);
         Organisation organisation = organisationService.addProductToOrganisation(orgId, createdProduct.getId(), user.getId());
 
+        Map<String, Object> matchResults = productService.searchMatchingNeeds(createdProduct);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> strictMatches = (List<Map<String, Object>>) matchResults.getOrDefault("strictlyMatchingNeeds", List.of());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> similarMatches = (List<Map<String, Object>>) matchResults.getOrDefault("similarNeeds", List.of());
+
         Set<JsonNode> productDtos = organisation.getProducts()
             .stream()
             .map(mapperVisitor::mapToDto)
@@ -544,6 +550,10 @@ public class OrganisationController {
 
         OrganisationWithProductsDTO response = OrganisationWithProductsDTO.builder()
             .organisation(orgProductMapper.toDto(organisation))
+            .organisationId(orgId)
+            .savedProduct(mapperVisitor.mapToDto(createdProduct))
+            .strictlyMatchingNeeds(strictMatches)
+            .similarNeeds(similarMatches)
             .products(productDtos)
             .build();
 
@@ -562,6 +572,12 @@ public class OrganisationController {
 
         // Ajout du produit à l'organisation
         Organisation org = organisationService.addProductToOrganisation(orgId, productId, currentUser.getId());
+        AbstractProduct attachedProduct = productService.getProductById(productId);
+        Map<String, Object> matchResults = productService.searchMatchingNeeds(attachedProduct);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> strictMatches = (List<Map<String, Object>>) matchResults.getOrDefault("strictlyMatchingNeeds", List.of());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> similarMatches = (List<Map<String, Object>>) matchResults.getOrDefault("similarNeeds", List.of());
         log.info("✔ Product added to organisation");
 
         // Conversion des produits associés en DTOs
@@ -573,6 +589,10 @@ public class OrganisationController {
         // Création d’un DTO de réponse combiné
         OrganisationWithProductsDTO responseDto = OrganisationWithProductsDTO.builder()
             .organisation(orgProductMapper.toDto(org))
+            .organisationId(orgId)
+            .savedProduct(mapperVisitor.mapToDto(attachedProduct))
+            .strictlyMatchingNeeds(strictMatches)
+            .similarNeeds(similarMatches)
             .products(productDtos)
             .build();
 
@@ -1171,8 +1191,17 @@ public class OrganisationController {
 
         organisationService.save(organisation);
 
+        List<Map<String, Object>> savedNeedResponses = new ArrayList<>();
+        for (AbstractUserNeed savedNeed : savedNeeds) {
+            Map<String, Object> needResponse = new LinkedHashMap<>();
+            needResponse.put("savedNeed", needmapper.mapToDto(savedNeed));
+            needResponse.put("matchingProducts", userNeedService.searchMatchingProducts(savedNeed));
+            savedNeedResponses.add(needResponse);
+        }
+
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("organisationId", orgId);
+        resp.put("savedNeeds", savedNeedResponses);
         resp.put("savedNeedIds", savedNeeds.stream().map(AbstractUserNeed::getId).toList());
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
@@ -1272,5 +1301,107 @@ public class OrganisationController {
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
         }
+    }
+
+    @PutMapping("/{orgId}/products/{productId}")
+    @PreAuthorize("@organisationSecurity.isAllowedToAddProduct(authentication, #orgId)")
+    @Operation(summary = "Update organisation product",
+               description = "Update a product attached to an organisation and return it with matching needs")
+    public ResponseEntity<?> updateProductInOrganisation(
+            @PathVariable Long orgId,
+            @PathVariable Long productId,
+            @RequestBody @Valid AbstractProductDto productDto,
+            @AuthenticationPrincipal User user) {
+
+        Organisation organisation = organisationService.getOrganisationById(orgId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation not found"));
+        boolean attached = organisation.getProducts().stream()
+            .anyMatch(product -> product.getId().equals(productId));
+        if (!attached) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product is not attached to organisation");
+        }
+
+        AbstractProduct updatedProduct = productService.updateFromDto(productId, productDto);
+        Map<String, Object> matchResults = productService.searchMatchingNeeds(updatedProduct);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> strictMatches = (List<Map<String, Object>>) matchResults.getOrDefault("strictlyMatchingNeeds", List.of());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> similarMatches = (List<Map<String, Object>>) matchResults.getOrDefault("similarNeeds", List.of());
+
+        OrganisationWithProductsDTO response = OrganisationWithProductsDTO.builder()
+            .organisation(orgProductMapper.toDto(organisation))
+            .organisationId(orgId)
+            .savedProduct(mapperVisitor.mapToDto(updatedProduct))
+            .strictlyMatchingNeeds(strictMatches)
+            .similarNeeds(similarMatches)
+            .products(organisation.getProducts().stream().map(mapperVisitor::mapToDto).collect(Collectors.toSet()))
+            .build();
+
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{orgId}/needs/{needId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @Operation(summary = "Update organisation need",
+               description = "Update a need attached to an organisation and return it with matching products")
+    public ResponseEntity<?> updateNeedInOrganisation(
+            @PathVariable Long orgId,
+            @PathVariable Long needId,
+            @RequestBody @Valid AbstractUserNeedDto needDto,
+            @AuthenticationPrincipal User currentUser) {
+
+        Organisation organisation = organisationService.getOrganisationById(orgId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation not found"));
+        boolean attached = organisation.getNeeds().stream()
+            .anyMatch(need -> need.getId().equals(needId));
+        if (!attached) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Need is not attached to organisation");
+        }
+
+        if (needDto.getUserId() != null && !needDto.getUserId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("The user_id in the payload does not match the authenticated user");
+        }
+        needDto.setUserId(currentUser.getId());
+
+        AbstractUserNeed updatedNeed = userNeedService.updateFromDto(needId, needDto);
+        List<Map<String, Object>> matchingProducts = userNeedService.searchMatchingProducts(updatedNeed);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("organisationId", orgId);
+        response.put("savedNeed", needmapper.mapToDto(updatedNeed));
+        response.put("matchingProducts", matchingProducts);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{orgId}/needs")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @Transactional
+    @Operation(summary = "Create need for organisation",
+               description = "Create and attach a need to an organisation and return matching products")
+    public ResponseEntity<?> createNeedInOrganisation(
+            @PathVariable Long orgId,
+            @RequestBody @Valid AbstractUserNeedDto needDto,
+            @AuthenticationPrincipal User currentUser) {
+
+        Organisation organisation = organisationService.getOrganisationById(orgId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organisation not found"));
+
+        if (needDto.getUserId() != null && !needDto.getUserId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("The user_id in the payload does not match the authenticated user");
+        }
+        needDto.setUserId(currentUser.getId());
+
+        AbstractUserNeed savedNeed = userNeedService.createFromDto(needDto);
+        savedNeed.setUser(currentUser);
+        savedNeed = userNeedService.createNeed(savedNeed);
+        organisation.addNeed(savedNeed);
+        organisationService.save(organisation);
+
+        List<Map<String, Object>> matchingProducts = userNeedService.searchMatchingProducts(savedNeed);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("organisationId", orgId);
+        response.put("savedNeed", needmapper.mapToDto(savedNeed));
+        response.put("matchingProducts", matchingProducts);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

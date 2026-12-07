@@ -1,9 +1,10 @@
 package com.mo.core.dtos.organisationsDtos;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.mo.core.dtos.productsDtos.AbstractProductDto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,5 +35,9 @@ import com.fasterxml.jackson.databind.annotation.JsonNaming;
  */
 public class OrganisationWithProductsDTO {
     private OrganisationDTO organisation;
+    private Long organisationId;
     private Set<JsonNode> products;
+    private JsonNode savedProduct;
+    private List<Map<String, Object>> strictlyMatchingNeeds;
+    private List<Map<String, Object>> similarNeeds;
 }

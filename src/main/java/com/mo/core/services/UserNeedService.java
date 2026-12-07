@@ -252,5 +252,14 @@ public class UserNeedService {
             return java.util.Map.of("strictlyMatchingNeeds", List.of(), "similarNeeds", List.of());
         }
     }
+
+    public AbstractUserNeed updateFromDto(Long id, AbstractUserNeedDto dto) {
+        AbstractUserNeed existingNeed = getNeedById(id)
+            .orElseThrow(() -> new EntityNotFoundException("User need not found: " + id));
+        AbstractUserNeed updatedNeed = userNeedFactory.create(dto);
+        updatedNeed.setId(id);
+        updatedNeed.setUser(existingNeed.getUser());
+        return createNeed(updatedNeed);
+    }
 }
 
