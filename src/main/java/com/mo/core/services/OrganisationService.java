@@ -84,6 +84,12 @@ import java.util.Set;
 // removed unused Collectors import
 import java.util.ArrayList;
 
+import com.mo.core.model.needs.VehicleNeed;
+import com.mo.core.model.needs.ElectronicNeed;
+import com.mo.core.model.needs.FashionNeed;
+import com.mo.core.model.needs.FoodNeed;
+import com.mo.core.model.needs.RealEstateNeed;
+
 @Service
 @Transactional
 public class OrganisationService {
@@ -355,6 +361,8 @@ public class OrganisationService {
 
         AbstractProduct product = productRepository.findById(productId)
             .orElseThrow(() -> new EntityNotFoundException("Product not found"));
+
+        validateProductPolicy(organisation, product);
 
         if (organisation.getProducts().stream().anyMatch(p -> p.getId().equals(productId))) {
             throw new IllegalStateException("Product already exists in organisation");
@@ -779,6 +787,7 @@ public class OrganisationService {
 	    }
 	
 	    for (Organisation org : orgs) {
+	        validateNeedPolicy(org, need);
 	        org.addNeed(need);  // méthode utilitaire bidirectionnelle
 	    }
 	
@@ -1383,4 +1392,67 @@ public class OrganisationService {
        }
        return auctionRepository.findByOrganisationId(organisationId);
    }
+
+   public Organisation getOrganisationByInvitationToken(String tokenHash) {
+       if (tokenHash == null || tokenHash.isBlank()) {
+           throw new IllegalArgumentException("Le token d'invitation est requis.");
+       }
+       OrganisationInvitation invitation = invitationRepository.findByTokenHash(tokenHash)
+           .orElseThrow(() -> new EntityNotFoundException("Invitation introuvable ou expirée."));
+       return invitation.getOrganisation();
+   }
+
+   private void validateProductPolicy(Organisation organisation, AbstractProduct product) {
+        if (!organisation.getSupportedProductTypes().isEmpty()
+                && !organisation.getSupportedProductTypes().contains(product.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product type not allowed in organisation");
+        }
+        if (product instanceof VehicleProduct vehicle && !organisation.getSupportedVehicleTypes().isEmpty()
+                && !organisation.getSupportedVehicleTypes().contains(vehicle.getVehicleType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehicle subtype not allowed in organisation");
+        }
+        if (product instanceof ElectronicProduct electronic && !organisation.getSupportedElectronicTypes().isEmpty()
+                && !organisation.getSupportedElectronicTypes().contains(electronic.getElectronicType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Electronic subtype not allowed in organisation");
+        }
+        if (product instanceof FashionProduct fashion && !organisation.getSupportedFashionTypes().isEmpty()
+                && !organisation.getSupportedFashionTypes().contains(fashion.getFashionType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fashion subtype not allowed in organisation");
+        }
+        if (product instanceof FoodProduct food && !organisation.getSupportedFoodCategories().isEmpty()
+                && !organisation.getSupportedFoodCategories().contains(food.getCategory())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Food subtype not allowed in organisation");
+        }
+        if (product instanceof RealEstateProduct realEstate && !organisation.getSupportedRealEstateTypes().isEmpty()
+                && !organisation.getSupportedRealEstateTypes().contains(realEstate.getRealEstateType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Real estate subtype not allowed in organisation");
+        }
+    }
+
+    private void validateNeedPolicy(Organisation organisation, AbstractUserNeed need) {
+        if (!organisation.getSupportedNeedTypes().isEmpty()
+                && !organisation.getSupportedNeedTypes().contains(need.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Need type not allowed in organisation");
+        }
+        if (need instanceof VehicleNeed vehicle && !organisation.getSupportedVehicleTypes().isEmpty()
+                && !organisation.getSupportedVehicleTypes().contains(vehicle.getVehicleType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehicle subtype not allowed in organisation");
+        }
+        if (need instanceof ElectronicNeed electronic && !organisation.getSupportedElectronicTypes().isEmpty()
+                && !organisation.getSupportedElectronicTypes().contains(electronic.getElectronicType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Electronic subtype not allowed in organisation");
+        }
+        if (need instanceof FashionNeed fashion && !organisation.getSupportedFashionTypes().isEmpty()
+                && !organisation.getSupportedFashionTypes().contains(fashion.getFashionType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fashion subtype not allowed in organisation");
+        }
+        if (need instanceof FoodNeed food && !organisation.getSupportedFoodCategories().isEmpty()
+                && !organisation.getSupportedFoodCategories().contains(food.getFoodCategory())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Food subtype not allowed in organisation");
+        }
+        if (need instanceof RealEstateNeed realEstate && !organisation.getSupportedRealEstateTypes().isEmpty()
+                && !organisation.getSupportedRealEstateTypes().contains(realEstate.getRealEstateType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Real estate subtype not allowed in organisation");
+        }
+    }
 }

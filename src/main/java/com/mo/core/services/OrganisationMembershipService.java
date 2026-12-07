@@ -33,26 +33,28 @@ public class OrganisationMembershipService {
     private final OrganisationMemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
     private final UserRepository userRepository;
+    private final OrganisationPolicyService policyService; // Ajout du service de politique d'organisation
 
     public OrganisationMember addMemberToOrganisation(Long orgId, Long userId, MemberType type, Set<String> roles) {
         Organisation org = organisationRepository.findById(orgId)
             .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
-        
+
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
-        // Créer explicitement l'EmbeddedId
+        policyService.ensureRequiredTermsAccepted(orgId, userId);
+
         OrganisationMemberId memberId = new OrganisationMemberId(org.getId(), user.getId());
 
         OrganisationMember membership = OrganisationMember.builder()
-            .id(memberId) // <-- ici on set l'ID !
+            .id(memberId)
             .organisation(org)
             .user(user)
             .type(type)
             .roles(roles)
             .status(MemberStatus.ACTIVE)
             .joinedAt(LocalDateTime.now())
-            .modifiedAt(LocalDateTime.now()) // tu peux aussi set modifiedAt
+            .modifiedAt(LocalDateTime.now())
             .build();
 
         return memberRepository.save(membership);
@@ -156,14 +158,15 @@ public class OrganisationMembershipService {
     }
     
     public OrganisationMember createPendingRequest(Long userId, Long organisationId) {
-        // Vérifie si une relation (même en attente ou acceptée) existe déjà
         if (memberRepository.existsByOrganisationIdAndUserId(organisationId, userId)) {
             throw new IllegalStateException("Une demande ou une adhésion existe déjà.");
         }
 
+        policyService.ensureRequiredTermsAccepted(organisationId, userId);
+
         Organisation organisation = organisationRepository.findById(organisationId)
             .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
-        
+
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable"));
 
@@ -173,10 +176,10 @@ public class OrganisationMembershipService {
             .id(id)
             .organisation(organisation)
             .user(user)
-            .type(null) // ou MemberType.GUEST si tu veux donner un rôle par défaut
-    	    .status(MemberStatus.PENDING) // <- statut correct maintenant
+            .type(null)
+            .status(MemberStatus.PENDING)
             .roles(Collections.emptySet())
-            .joinedAt(null) // car non encore accepté
+            .joinedAt(null)
             .modifiedAt(LocalDateTime.now())
             .build();
 
@@ -192,6 +195,7 @@ public class OrganisationMembershipService {
             throw new IllegalStateException("La demande n’est pas en attente.");
         }
 
+        policyService.ensureRequiredTermsAccepted(member.getOrganisation().getId(), member.getUser().getId());
         member.setStatus(MemberStatus.ACTIVE);
         member.setType(MemberType.FULL_MEMBER); // ou autre type par défaut
         member.setJoinedAt(LocalDateTime.now());
@@ -236,6 +240,7 @@ public class OrganisationMembershipService {
         }
 
         OrganisationMember membership = pending.get();
+        policyService.ensureRequiredTermsAccepted(organisationId, userId);
         membership.setStatus(MemberStatus.ACTIVE);
         membership.setType(MemberType.FULL_MEMBER); // facultatif si tu veux promouvoir
         membership.setJoinedAt(LocalDateTime.now());

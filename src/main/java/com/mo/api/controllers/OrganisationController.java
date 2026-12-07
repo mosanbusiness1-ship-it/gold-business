@@ -94,6 +94,9 @@ import com.mo.core.dtos.CreateAuctionDTO;
 import com.mo.core.dtos.auctions.AuctionRequest;
 import com.mo.core.model.auctions.Auction;
 import com.mo.core.services.AuctionService;
+import com.mo.core.dtos.organisationsDtos.OrganisationPolicyRequest;
+import com.mo.core.dtos.organisationsDtos.OrganisationLegalTermsRequest;
+import com.mo.core.dtos.organisationsDtos.OrganisationBenefitRequest;
 
 @RestController
 @Tag(name = "Organisations", description = "Organisation management and trust features (reviews, ratings, validation)")
@@ -110,6 +113,7 @@ public class OrganisationController {
     private final AuctionService auctionService;
 
     private final OrganisationService organisationService;
+    private final com.mo.core.services.OrganisationPolicyService organisationPolicyService;
     private final com.mo.core.services.WebhookService webhookService;
     
     private final OrganisationMembershipService organisationMembershipService;
@@ -535,6 +539,7 @@ public class OrganisationController {
         log.info("→ Creating and attaching product for organisationId={}, ownerId={}, productType={}", orgId, user.getId(), productDto.getType());
 
         AbstractProduct createdProduct = productService.createFromDto(productDto);
+        organisationPolicyService.validateProduct(orgId, createdProduct);
         Organisation organisation = organisationService.addProductToOrganisation(orgId, createdProduct.getId(), user.getId());
 
         Map<String, Object> matchResults = productService.searchMatchingNeeds(createdProduct);
@@ -571,8 +576,10 @@ public class OrganisationController {
         User currentUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 
         // Ajout du produit à l'organisation
-        Organisation org = organisationService.addProductToOrganisation(orgId, productId, currentUser.getId());
         AbstractProduct attachedProduct = productService.getProductById(productId);
+        organisationPolicyService.validateProduct(orgId, attachedProduct);
+        Organisation org = organisationService.addProductToOrganisation(orgId, productId, currentUser.getId());
+
         Map<String, Object> matchResults = productService.searchMatchingNeeds(attachedProduct);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> strictMatches = (List<Map<String, Object>>) matchResults.getOrDefault("strictlyMatchingNeeds", List.of());
@@ -1183,6 +1190,7 @@ public class OrganisationController {
 
             dto.setUserId(currentUser.getId());
             AbstractUserNeed savedNeed = userNeedService.createFromDto(dto);
+            organisationPolicyService.validateNeed(orgId, savedNeed);
             savedNeed.setUser(currentUser);
             savedNeed = userNeedService.createNeed(savedNeed);
             organisation.addNeed(savedNeed);
@@ -1403,5 +1411,92 @@ public class OrganisationController {
         response.put("savedNeed", needmapper.mapToDto(savedNeed));
         response.put("matchingProducts", matchingProducts);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    // ORGANISATION POLICY MANAGEMENT
+    @PutMapping("/{orgId}/policy")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<Organisation> updatePolicy(@PathVariable Long orgId,
+                                                    @RequestBody @Valid OrganisationPolicyRequest request) {
+        return ResponseEntity.ok(organisationPolicyService.updatePolicy(orgId, request));
+    }
+
+    @GetMapping("/{orgId}/terms")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<?> getTerms(@PathVariable Long orgId) {
+        return ResponseEntity.ok(organisationPolicyService.getTerms(orgId));
+    }
+
+    @PostMapping("/{orgId}/terms")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<?> createTerms(@PathVariable Long orgId,
+                                         @RequestBody @Valid OrganisationLegalTermsRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(organisationPolicyService.createTerms(orgId, request));
+    }
+
+    @PutMapping("/{orgId}/terms/{termsId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<?> updateTerms(@PathVariable Long orgId,
+                                         @PathVariable Long termsId,
+                                         @RequestBody @Valid OrganisationLegalTermsRequest request) {
+        return ResponseEntity.ok(organisationPolicyService.updateTerms(orgId, termsId, request));
+    }
+
+    @DeleteMapping("/{orgId}/terms/{termsId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<Void> deleteTerms(@PathVariable Long orgId, @PathVariable Long termsId) {
+        organisationPolicyService.deleteTerms(orgId, termsId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{orgId}/terms/{termsId}/accept")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> acceptTerms(@PathVariable Long orgId,
+                                         @PathVariable Long termsId,
+                                         @AuthenticationPrincipal User user) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(organisationPolicyService.acceptTerms(orgId, termsId, user.getId()));
+    }
+
+    @GetMapping("/{orgId}/terms/status")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> getTermsStatus(@PathVariable Long orgId,
+                                            @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(organisationPolicyService.getTermsStatus(orgId, user.getId()));
+    }
+
+    @PostMapping("/{orgId}/terms/accept-required")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> acceptRequiredTerms(@PathVariable Long orgId,
+                                                 @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(organisationPolicyService.acceptRequiredTerms(orgId, user.getId()));
+    }
+
+    @GetMapping("/{orgId}/benefits")
+    @PreAuthorize("permitAll()")
+    public ResponseEntity<?> getBenefits(@PathVariable Long orgId) {
+        return ResponseEntity.ok(organisationPolicyService.getBenefits(orgId));
+    }
+
+    @PostMapping("/{orgId}/benefits")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<?> createBenefit(@PathVariable Long orgId,
+                                           @RequestBody @Valid OrganisationBenefitRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(organisationPolicyService.createBenefit(orgId, request));
+    }
+
+    @PutMapping("/{orgId}/benefits/{benefitId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<?> updateBenefit(@PathVariable Long orgId,
+                                           @PathVariable Long benefitId,
+                                           @RequestBody @Valid OrganisationBenefitRequest request) {
+        return ResponseEntity.ok(organisationPolicyService.updateBenefit(orgId, benefitId, request));
+    }
+
+    @DeleteMapping("/{orgId}/benefits/{benefitId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    public ResponseEntity<Void> deleteBenefit(@PathVariable Long orgId, @PathVariable Long benefitId) {
+        organisationPolicyService.deleteBenefit(orgId, benefitId);
+        return ResponseEntity.noContent().build();
     }
 }

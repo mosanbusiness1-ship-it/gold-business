@@ -16,6 +16,11 @@ import com.mo.core.enums.OrganisationVisibility;
 import com.mo.core.enums.OrganisationStatus;
 import com.mo.core.enums.OrganisationType;
 import com.mo.core.enums.ProductType;
+import com.mo.core.enums.VehicleType;
+import com.mo.core.enums.ElectronicType;
+import com.mo.core.enums.FashionType;
+import com.mo.core.enums.FoodCategory;
+import com.mo.core.enums.RealEstateType;
 import com.mo.core.model.needs.AbstractUserNeed;
 import com.mo.core.model.products.AbstractProduct;
 
@@ -161,6 +166,48 @@ public class Organisation {
     @Column(name = "need_type", length = 50)
     @Builder.Default
     private Set<NeedType> supportedNeedTypes = new HashSet<>();
+
+    @ElementCollection(targetClass = NeedType.class)
+    @CollectionTable(name = "organisation_supported_auction_types", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auction_type", length = 50)
+    @Builder.Default
+    private Set<NeedType> supportedAuctionTypes = new HashSet<>();
+
+    @ElementCollection(targetClass = VehicleType.class)
+    @CollectionTable(name = "organisation_supported_vehicle_types", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vehicle_type", length = 50)
+    @Builder.Default
+    private Set<VehicleType> supportedVehicleTypes = new HashSet<>();
+
+    @ElementCollection(targetClass = ElectronicType.class)
+    @CollectionTable(name = "organisation_supported_electronic_types", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "electronic_type", length = 50)
+    @Builder.Default
+    private Set<ElectronicType> supportedElectronicTypes = new HashSet<>();
+
+    @ElementCollection(targetClass = FashionType.class)
+    @CollectionTable(name = "organisation_supported_fashion_types", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fashion_type", length = 50)
+    @Builder.Default
+    private Set<FashionType> supportedFashionTypes = new HashSet<>();
+
+    @ElementCollection(targetClass = FoodCategory.class)
+    @CollectionTable(name = "organisation_supported_food_categories", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "food_category", length = 50)
+    @Builder.Default
+    private Set<FoodCategory> supportedFoodCategories = new HashSet<>();
+
+    @ElementCollection(targetClass = RealEstateType.class)
+    @CollectionTable(name = "organisation_supported_realestate_types", joinColumns = @JoinColumn(name = "organisation_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "realestate_type", length = 50)
+    @Builder.Default
+    private Set<RealEstateType> supportedRealEstateTypes = new HashSet<>();
 
     @Column(precision = 5, scale = 2)
     private BigDecimal commissionOnPublish;

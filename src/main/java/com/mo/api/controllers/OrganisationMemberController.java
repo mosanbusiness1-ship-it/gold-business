@@ -37,6 +37,7 @@ import com.mo.core.model.organisations.OrganisationMember;
 import com.mo.core.services.OrganisationMembershipService;
 import com.mo.core.services.OrganisationService;
 import com.mo.core.services.QrCodeGeneratorService;
+import com.mo.core.services.OrganisationPolicyService;
 import com.mo.core.enums.OrganisationVisibility;
 
 import io.jsonwebtoken.Claims;
@@ -51,6 +52,7 @@ public class OrganisationMemberController {
     private final OrganisationMembershipService membershipService;
     private final OrganisationService organisationService;
     private final QrCodeGeneratorService qrCodeGeneratorService;
+    private final OrganisationPolicyService policyService;
     
     @PostMapping("/{orgId}/members")
     @Operation(summary = "Add organisation member", description = "Add a user to the organisation with the requested member type and roles")
@@ -207,6 +209,8 @@ public class OrganisationMemberController {
         // If a token is provided, treat this as an invitation acceptance (used for PRIVATE orgs)
         if (token != null && !token.isBlank()) {
             try {
+                Organisation invitedOrganisation = organisationService.getOrganisationByInvitationToken(token);
+                policyService.ensureRequiredTermsAccepted(invitedOrganisation.getId(), user.getId());
                 organisationService.acceptInvitationToken(token, user.getId());
                 return ResponseEntity.ok("Invitation acceptée. Vous avez rejoint l'organisation.");
             } catch (IllegalArgumentException | EntityNotFoundException | IllegalStateException e) {
@@ -222,6 +226,7 @@ public class OrganisationMemberController {
         }
 
         Organisation org = organisationService.findById(organisationId);
+        policyService.ensureRequiredTermsAccepted(org.getId(), user.getId());
 
         // Only PUBLIC organisations can be joined without an invitation.
         // PROTECTED and PRIVATE require an invitation/token.
@@ -269,6 +274,8 @@ public class OrganisationMemberController {
     @PostMapping("/accept-invitation")
     @Operation(summary = "Accept invitation", description = "Accept an invitation token and join the organisation")
     public ResponseEntity<?> acceptInvitation(@RequestParam String token, @AuthenticationPrincipal User user) {
+        Organisation invitedOrganisation = organisationService.getOrganisationByInvitationToken(token);
+        policyService.ensureRequiredTermsAccepted(invitedOrganisation.getId(), user.getId());
         organisationService.acceptInvitationToken(token, user.getId());
         return ResponseEntity.ok("Invitation acceptée. Vous avez rejoint l'organisation.");
     }

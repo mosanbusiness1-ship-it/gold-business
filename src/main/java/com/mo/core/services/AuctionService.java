@@ -30,16 +30,18 @@ public class AuctionService {
     private final UserNeedService userNeedService;
     private final OrganisationService organisationService;
     private final UserRepository userRepository;
+    private final OrganisationPolicyService organisationPolicyService;
 
     @Autowired
     public AuctionService(AuctionRepository auctionRepository, ProductRepository productRepository,
                           UserNeedService userNeedService, OrganisationService organisationService,
-                          UserRepository userRepository) {
+                          UserRepository userRepository, OrganisationPolicyService organisationPolicyService) {
         this.auctionRepository = auctionRepository;
         this.productRepository = productRepository;
         this.userNeedService = userNeedService;
         this.organisationService = organisationService;
         this.userRepository = userRepository;
+        this.organisationPolicyService = organisationPolicyService;
     }
 
     // Méthode utilitaire pour convertir Auction -> CreateAuctionDTO
@@ -146,6 +148,8 @@ public class AuctionService {
 
         AbstractUserNeed savedNeed = userNeedService.createFromDto(request.getNeed());
         savedNeed.setUser(currentUser);
+        organisationPolicyService.validateNeed(orgId, savedNeed);
+        organisationPolicyService.validateAuction(orgId, savedNeed);
         savedNeed = userNeedService.createNeed(savedNeed);
 
         organisationService.attachNeedToOrganisations(savedNeed, List.of(orgId));
