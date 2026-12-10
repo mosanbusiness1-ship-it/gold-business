@@ -387,4 +387,15 @@ public class AuctionController {
         }
         return ResponseEntity.ok(needService.searchMatchingProducts(auction.getNeed()));
     }
+    
+    // Mon enchères
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get my auctions", description = "Return all auctions owned by the connected user")
+    public ResponseEntity<List<CreateAuctionDTO>> getMyAuctions(@AuthenticationPrincipal User currentUser) {
+        List<CreateAuctionDTO> auctions = auctionService.findByNeedOwnerId(currentUser.getId()).stream()
+            .map(this::toDTO)
+            .toList();
+        return ResponseEntity.ok(auctions);
+    }
 }

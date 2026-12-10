@@ -3,6 +3,7 @@ package com.mo.api.controllers;
 import java.util.List;
 import java.util.Base64;
 import java.util.Map;
+import java.util.LinkedHashMap;
 
 import java.util.Set;
 import java.util.Date;
@@ -113,6 +114,28 @@ public class OrganisationMemberController {
         return ResponseEntity.ok(membershipService.getUserOrganisationsWithMemberType(user.getId()));
     }
 
+    @GetMapping("/me/invitations")
+    @Operation(summary = "Get my invitations", description = "Return invitations addressed to the connected user's email")
+    public ResponseEntity<List<OrganisationInvitationDTO>> getMyInvitations(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(organisationService.getInvitationsForUser(user.getEmail()));
+    }
+
+    @GetMapping("/me/pending-memberships")
+    @Operation(summary = "Get my pending membership requests", description = "Return join requests waiting for organisation approval")
+    public ResponseEntity<List<Map<String, Object>>> getMyPendingMemberships(@AuthenticationPrincipal User user) {
+        List<Map<String, Object>> pending = membershipService.getPendingRequestsForUser(user.getId()).stream()
+            .map(member -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("organisationId", member.getOrganisation().getId());
+                item.put("organisationName", member.getOrganisation().getName());
+                item.put("status", member.getStatus());
+                item.put("requestedAt", member.getModifiedAt());
+                return item;
+            })
+            .toList();
+        return ResponseEntity.ok(pending);
+    }
+    
     @GetMapping("/{userId}/community")
     @Operation(summary = "Get user community organisations", description = "Return sales community organisations for the given user")
     public ResponseEntity<List<Organisation>> getUserCommunity(@PathVariable Long userId) {

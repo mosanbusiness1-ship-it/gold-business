@@ -305,15 +305,9 @@ public class ProductService {
         return saveProduct(product);
     }
 
-
-
-
-
-
-
-
-
-
+    public List<AbstractProduct> getProductsByOwnerId(Long ownerId) {
+        return repository.findByOwnerId(ownerId);
+    }
 
     public void indexProduct(AbstractProduct product) {
         try {

@@ -328,6 +328,7 @@ public class OrganisationController {
                     item.put("createdAt", auction.getCreatedAt());
                     item.put("updatedAt", auction.getUpdatedAt());
                     item.put("need", auction.getNeed() != null ? needmapper.mapToDto(auction.getNeed()) : null);
+                    item.put("technicalSheet", auction.getTechnicalSheet());
                     return item;
                 })
                 .collect(Collectors.toList());
@@ -1498,5 +1499,83 @@ public class OrganisationController {
     public ResponseEntity<Void> deleteBenefit(@PathVariable Long orgId, @PathVariable Long benefitId) {
         organisationPolicyService.deleteBenefit(orgId, benefitId);
         return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{orgId}/needs/{needId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @Operation(summary = "Detach need from organisation",
+               description = "Remove the need-to-organisation association without deleting the need itself")
+    public ResponseEntity<Void> detachNeedFromOrganisation(
+            @PathVariable Long orgId,
+            @PathVariable Long needId) {
+        organisationService.removeNeedFromOrganisation(orgId, needId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{orgId}/auctions/{auctionId}")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @Operation(summary = "Delete auction from organisation",
+               description = "Delete an auction whose underlying need is linked to the organisation")
+    public ResponseEntity<Void> deleteAuctionFromOrganisation(
+            @PathVariable Long orgId,
+            @PathVariable Long auctionId) {
+        Organisation organisation = organisationService.getOrganisationById(orgId)
+            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+
+        Auction auction = auctionService.findById(auctionId)
+            .orElseThrow(() -> new EntityNotFoundException("Auction not found"));
+
+        boolean linkedToOrganisation = auction.getNeed() != null
+            && organisation.getNeeds().stream()
+                .anyMatch(need -> need.getId().equals(auction.getNeed().getId()));
+
+        if (!linkedToOrganisation) {
+            throw new EntityNotFoundException("Auction not linked to organisation");
+        }
+
+        auctionService.delete(auctionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{orgId}/auctions/{auctionId}/detach")
+    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @Operation(summary = "Detach auction from organisation",
+               description = "Remove the organisation link while keeping the auction and need")
+    public ResponseEntity<Void> detachAuctionFromOrganisation(
+            @PathVariable Long orgId,
+            @PathVariable Long auctionId) {
+        organisationService.detachAuctionFromOrganisation(orgId, auctionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{orgId}/auctions")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get organisation auctions",
+               description = "Return all auctions linked to needs belonging to the organisation")
+    public ResponseEntity<?> getOrganisationAuctions(@PathVariable Long orgId) {
+        Organisation organisation = organisationService.getOrganisationById(orgId)
+            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+
+        List<Auction> auctions = organisationService.getAuctionsByOrganisation(orgId);
+        List<Map<String, Object>> auctionDtos = auctions.stream().map(auction -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", auction.getId());
+            item.put("startedAt", auction.getStartedAt());
+            item.put("endAt", auction.getEndAt());
+            item.put("isActived", auction.isActived());
+            item.put("createdAt", auction.getCreatedAt());
+            item.put("updatedAt", auction.getUpdatedAt());
+            item.put("need", auction.getNeed() != null ? needmapper.mapToDto(auction.getNeed()) : null);
+            item.put("technicalSheet", auction.getTechnicalSheet());
+            return item;
+        }).toList();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("organisationId", orgId);
+        response.put("organisationName", organisation.getName());
+        response.put("totalElements", auctionDtos.size());
+        response.put("content", auctionDtos);
+
+        return ResponseEntity.ok(response);
     }
 }

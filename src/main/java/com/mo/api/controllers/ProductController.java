@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,6 +60,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import jakarta.validation.Valid;
+import com.mo.auth.User;
 
 
 @RestController
@@ -155,7 +157,16 @@ public ResponseEntity<CreateProductResponseDto> createProduct(@RequestBody Abstr
 }
 
 
-    
+    // Mes produits (dashboard)
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get my products", description = "Return all products owned by the connected user")
+    public ResponseEntity<List<JsonNode>> getMyProducts(@AuthenticationPrincipal User currentUser) {
+        List<JsonNode> products = service.getProductsByOwnerId(currentUser.getId()).stream()
+            .map(mapperVisitor::mapToDto)
+            .toList();
+        return ResponseEntity.ok(products);
+    }
 
     // Lecture par ID
     @GetMapping("/{id}")

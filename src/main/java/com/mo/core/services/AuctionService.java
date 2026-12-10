@@ -162,4 +162,8 @@ public class AuctionService {
 
         return auctionRepository.save(auction);
     }
+
+    public List<Auction> findByNeedOwnerId(Long userId) {
+        return auctionRepository.findByNeedOwnerId(userId);
+    }
 }

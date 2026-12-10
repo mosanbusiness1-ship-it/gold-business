@@ -510,6 +510,19 @@ public class OrganisationService {
         return organisationRepository.save(organisation);
     }
 
+    public Organisation removeNeedFromOrganisation(Long organisationId, Long needId) {
+        Organisation organisation = organisationRepository.findById(organisationId)
+            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+
+        AbstractUserNeed need = organisation.getNeeds().stream()
+            .filter(item -> item.getId().equals(needId))
+            .findFirst()
+            .orElseThrow(() -> new EntityNotFoundException("Need not found in organisation"));
+
+        organisation.removeNeed(need);
+        return organisationRepository.save(organisation);
+    }
+
     @Transactional(readOnly = true)
     public List<AbstractProduct> getProductsByOrganisation(Long organisationId, ProductFilter filter) {
         Organisation organisation = organisationRepository.findById(organisationId)
@@ -1455,4 +1468,34 @@ public class OrganisationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Real estate subtype not allowed in organisation");
         }
     }
+
+    public Organisation detachAuctionFromOrganisation(Long organisationId, Long auctionId) {
+        Organisation organisation = organisationRepository.findById(organisationId)
+            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+
+        com.mo.core.model.auctions.Auction auction = auctionRepository.findById(auctionId)
+            .orElseThrow(() -> new EntityNotFoundException("Auction not found"));
+
+        if (auction.getNeed() == null) {
+            throw new EntityNotFoundException("Auction has no need");
+        }
+
+        AbstractUserNeed linkedNeed = organisation.getNeeds().stream()
+            .filter(need -> need.getId().equals(auction.getNeed().getId()))
+            .findFirst()
+            .orElseThrow(() -> new EntityNotFoundException("Auction not linked to organisation"));
+
+        organisation.removeNeed(linkedNeed);
+        return organisationRepository.save(organisation);
+    }
+
+    public List<com.mo.core.dtos.OrganisationInvitationDTO> getInvitationsForUser(String email) {
+       if (email == null || email.isBlank()) {
+           return List.of();
+       }
+       return invitationRepository.findByInvitedEmail(email)
+           .stream()
+           .map(this::toInvitationDto)
+           .toList();
+   }
 }

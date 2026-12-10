@@ -25,4 +25,7 @@ public interface AuctionRepository extends JpaRepository<Auction, Long> {
 
     @Query("select a from Auction a join a.need n join n.organisations o where o.id = :orgId")
     List<Auction> findByOrganisationId(@Param("orgId") Long orgId);
+
+    @Query("select a from Auction a join a.need n where n.user.id = :userId")
+    List<Auction> findByNeedOwnerId(@Param("userId") Long userId);
 }

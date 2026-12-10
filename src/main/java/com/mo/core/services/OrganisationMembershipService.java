@@ -266,5 +266,7 @@ public class OrganisationMembershipService {
 		return null;
 	}
 
-    
+    public List<OrganisationMember> getPendingRequestsForUser(Long userId) {
+        return memberRepository.findByUserIdAndStatus(userId, MemberStatus.PENDING);
+    }
 }

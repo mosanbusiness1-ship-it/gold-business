@@ -272,6 +272,14 @@ public class UserNeedController {
             .orElseThrow(() -> new IllegalArgumentException("User need not found: " + id));
         return userNeedService.searchMatchingProducts(need);
     }
+
+    // ✅ Mes besoins
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get my needs", description = "Return all needs owned by the connected user")
+    public ResponseEntity<List<AbstractUserNeed>> getMyNeeds(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(userNeedService.getNeedsByUserId(currentUser.getId()));
+    }
 }
 
 
