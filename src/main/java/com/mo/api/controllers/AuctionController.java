@@ -15,6 +15,7 @@ import com.mo.core.dtos.productsDtos.RealEstateProductDto;
 import com.mo.core.model.needs.AbstractUserNeed;
 import com.mo.core.dtos.auctions.BidResponseDTO;
 import com.mo.core.dtos.auctions.CreateBidRequest;
+import com.mo.core.dtos.auctions.UpdateBidAmountRequest;
 import com.mo.core.model.auctions.Bid;
 import com.mo.core.services.AuctionService;
 import com.mo.core.services.BidService;
@@ -244,6 +245,18 @@ public class AuctionController {
 
         Long bidderId = request.getBidderId() != null ? request.getBidderId() : currentUser.getId();
         Bid bid = bidService.placeBid(auctionId, request.getProductId(), bidderId, request.getOrganisationId(), request.getAmount());
+        auctionLiveUpdateService.broadcastAuctionSummary(auctionId);
+        return ResponseEntity.ok(toBidResponse(bid));
+    }
+
+    @PutMapping("/{auctionId}/bids/{bidId}/amount")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Update bid amount", description = "Lower the amount of a bid owned by the authenticated seller")
+    public ResponseEntity<BidResponseDTO> updateBidAmount(@PathVariable Long auctionId,
+                                                          @PathVariable Long bidId,
+                                                          @RequestBody UpdateBidAmountRequest request,
+                                                          @AuthenticationPrincipal User currentUser) {
+        Bid bid = bidService.updateBidAmount(auctionId, bidId, currentUser.getId(), request.amount());
         auctionLiveUpdateService.broadcastAuctionSummary(auctionId);
         return ResponseEntity.ok(toBidResponse(bid));
     }

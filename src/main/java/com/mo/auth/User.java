@@ -44,6 +44,7 @@ public class User implements UserDetails, OAuth2User {
     
     private String phoneNumber;
 
+    @JsonIgnore
     private String password;
 
     private Date createdAt;
@@ -72,6 +73,7 @@ public class User implements UserDetails, OAuth2User {
     private List<OrganisationMember> memberships = new ArrayList<>();
 
     @ToString.Exclude
+    @JsonIgnore
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private UserTotpSecret totpSecret;
 
@@ -80,10 +82,6 @@ public class User implements UserDetails, OAuth2User {
     @JsonIgnore
     private List<AbstractUserNeed> needs = new ArrayList<>();
 
-//    @Lob
-//    @Column(nullable = false)
-    private String encryptedSecret;
-    
     @Builder.Default
     private boolean totpEnabled = false;
 

@@ -1,5 +1,6 @@
 package com.mo.api.controllers;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.mo.core.dtos.CreateNeedWithOrganisationsRequest;
 import com.mo.core.dtos.userNeedsDTO.AbstractUserNeedDto;
 import com.mo.core.model.needs.AbstractUserNeed;
@@ -277,8 +278,12 @@ public class UserNeedController {
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get my needs", description = "Return all needs owned by the connected user")
-    public ResponseEntity<List<AbstractUserNeed>> getMyNeeds(@AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(userNeedService.getNeedsByUserId(currentUser.getId()));
+    public ResponseEntity<List<JsonNode>> getMyNeeds(@AuthenticationPrincipal User currentUser) {
+        List<JsonNode> needs =
+            userNeedService.getNeedsByUserId(currentUser.getId()).stream()
+                .map(needmapper::mapToDto)
+                .toList();
+        return ResponseEntity.ok(needs);
     }
 }
 

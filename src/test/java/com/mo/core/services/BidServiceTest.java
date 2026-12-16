@@ -1,7 +1,6 @@
 package com.mo.core.services;
 
 import com.mo.auth.User;
-import com.mo.core.events.AuctionBidEvent;
 import com.mo.core.model.auctions.Auction;
 import com.mo.core.model.auctions.Bid;
 import com.mo.core.model.needs.AbstractUserNeed;
@@ -22,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,6 +80,86 @@ class BidServiceTest {
 
         assertEquals("Le montant de l'offre ne doit pas dépasser le montant maximum défini sur l'enchère.",
                 exception.getMessage());
+    }
+
+    @Test
+    void shouldAllowSellerToLowerOwnedBidOnOpenAuction() {
+        User seller = new User();
+        seller.setId(10L);
+        Bid existingBid = existingBid(25L, seller, BigDecimal.valueOf(15_000));
+        when(bidRepository.findById(41L)).thenReturn(Optional.of(existingBid));
+        when(bidRepository.save(existingBid)).thenReturn(existingBid);
+
+        Bid updatedBid = bidService.updateBidAmount(25L, 41L, 10L, BigDecimal.valueOf(12_500));
+
+        assertEquals(BigDecimal.valueOf(12_500), updatedBid.getAmount());
+        verify(bidRepository).save(existingBid);
+    }
+
+    @Test
+    void shouldRejectUpdatingBidOwnedByAnotherSeller() {
+        User seller = new User();
+        seller.setId(10L);
+        Bid existingBid = existingBid(25L, seller, BigDecimal.valueOf(15_000));
+        when(bidRepository.findById(41L)).thenReturn(Optional.of(existingBid));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> bidService.updateBidAmount(25L, 41L, 11L, BigDecimal.valueOf(12_500)));
+
+        verify(bidRepository, never()).save(any(Bid.class));
+    }
+
+    @Test
+    void shouldRejectAmountThatIsNotStrictlyLower() {
+        User seller = new User();
+        seller.setId(10L);
+        Bid existingBid = existingBid(25L, seller, BigDecimal.valueOf(15_000));
+        when(bidRepository.findById(41L)).thenReturn(Optional.of(existingBid));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bidService.updateBidAmount(25L, 41L, 10L, BigDecimal.valueOf(15_000)));
+        assertThrows(IllegalArgumentException.class,
+                () -> bidService.updateBidAmount(25L, 41L, 10L, BigDecimal.valueOf(16_000)));
+
+        verify(bidRepository, never()).save(any(Bid.class));
+    }
+
+    @Test
+    void shouldRejectUpdatingBidForAnotherAuction() {
+        User seller = new User();
+        seller.setId(10L);
+        Bid existingBid = existingBid(25L, seller, BigDecimal.valueOf(15_000));
+        when(bidRepository.findById(41L)).thenReturn(Optional.of(existingBid));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> bidService.updateBidAmount(26L, 41L, 10L, BigDecimal.valueOf(12_500)));
+
+        verify(bidRepository, never()).save(any(Bid.class));
+    }
+
+    @Test
+    void shouldRejectUpdatingBidOnClosedAuction() {
+        User seller = new User();
+        seller.setId(10L);
+        Bid existingBid = existingBid(25L, seller, BigDecimal.valueOf(15_000));
+        existingBid.getAuction().setActived(false);
+        when(bidRepository.findById(41L)).thenReturn(Optional.of(existingBid));
+
+        assertThrows(IllegalStateException.class,
+                () -> bidService.updateBidAmount(25L, 41L, 10L, BigDecimal.valueOf(12_500)));
+
+        verify(bidRepository, never()).save(any(Bid.class));
+    }
+
+    private Bid existingBid(Long auctionId, User seller, BigDecimal amount) {
+        Auction auction = openAuction(BigDecimal.valueOf(20_000));
+        auction.setId(auctionId);
+        Bid bid = new Bid();
+        bid.setId(41L);
+        bid.setAuction(auction);
+        bid.setBidder(seller);
+        bid.setAmount(amount);
+        return bid;
     }
 
     private Auction openAuction(BigDecimal maxPrice) {

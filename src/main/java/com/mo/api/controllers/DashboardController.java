@@ -22,6 +22,7 @@ import com.mo.core.services.OrganisationService;
 import com.mo.core.services.ProductService;
 import com.mo.core.services.UserNeedService;
 import com.mo.mappers.productsMappers.ProductMapperJackson;
+import com.mo.mappers.needMappers.NeedMapperJackson;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,17 +37,31 @@ public class DashboardController {
     private final ProductService productService;
     private final AuctionService auctionService;
     private final ProductMapperJackson productMapper;
+    private final NeedMapperJackson needMapper;
 
     @GetMapping("/me")
     public ResponseEntity<Map<String, Object>> getMyDashboard(@AuthenticationPrincipal User user) {
         List<UserOrganisationMembershipDTO> organisations =
             membershipService.getUserOrganisationsWithMemberType(user.getId());
 
-        List<AbstractUserNeed> needs = needService.getNeedsByUserId(user.getId());
+        List<JsonNode> needs = needService.getNeedsByUserId(user.getId()).stream()
+            .map(needMapper::mapToDto)
+            .toList();
         List<JsonNode> products = productService.getProductsByOwnerId(user.getId()).stream()
             .map(productMapper::mapToDto)
             .toList();
-        List<Auction> auctions = auctionService.findByNeedOwnerId(user.getId());
+        List<Map<String, Object>> auctions = auctionService.findByNeedOwnerId(user.getId()).stream()
+            .map(auction -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", auction.getId());
+                item.put("startedAt", auction.getStartedAt());
+                item.put("endAt", auction.getEndAt());
+                item.put("isActived", auction.isActived());
+                item.put("need", auction.getNeed() != null ? needMapper.mapToDto(auction.getNeed()) : null);
+                item.put("technicalSheet", auction.getTechnicalSheet());
+                return item;
+            })
+            .toList();
         List<OrganisationInvitationDTO> invitations =
             organisationService.getInvitationsForUser(user.getEmail());
 

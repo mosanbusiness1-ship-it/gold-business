@@ -146,6 +146,35 @@ public class BidService {
     }
 
     @Transactional
+    public Bid updateBidAmount(Long auctionId, Long bidId, Long sellerId, BigDecimal amount) {
+        Bid bid = bidRepository.findById(bidId)
+                .orElseThrow(() -> new IllegalArgumentException("Bid introuvable: " + bidId));
+
+        if (bid.getAuction() == null || !auctionId.equals(bid.getAuction().getId())) {
+            throw new IllegalArgumentException("Ce bid n'appartient pas à cette enchère.");
+        }
+
+        if (bid.getBidder() == null || !sellerId.equals(bid.getBidder().getId())) {
+            throw new AccessDeniedException("Vous n'êtes pas autorisé à modifier ce bid.");
+        }
+
+        if (!bid.getAuction().isOpen()) {
+            throw new IllegalStateException("Cette enchère est fermée ou inactive.");
+        }
+
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Le montant du bid doit être positif.");
+        }
+
+        if (amount.compareTo(bid.getAmount()) >= 0) {
+            throw new IllegalArgumentException("Le nouveau montant doit être strictement inférieur au montant actuel.");
+        }
+
+        bid.setAmount(amount);
+        return bidRepository.save(bid);
+    }
+
+    @Transactional
     public void markBidStatus(Long auctionId, Long winningProductId) {
         List<Bid> bids = bidRepository.findByAuctionId(auctionId);
         for (Bid bid : bids) {
