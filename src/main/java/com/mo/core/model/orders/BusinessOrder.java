@@ -65,6 +65,20 @@ public class BusinessOrder {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "platform_billing_configuration_id")
+    private com.mo.core.model.organisations.OrganisationBillingConfiguration platformBillingConfiguration;
+
+    @Column(name = "platform_commission_percent", precision = 5, scale = 2)
+    private BigDecimal platformCommissionPercent;
+
+    @Column(name = "platform_commission_amount", precision = 12, scale = 2)
+    private BigDecimal platformCommissionAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "platform_billing_frequency", length = 20)
+    private com.mo.core.enums.BillingFrequency platformBillingFrequency;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Currency currency;

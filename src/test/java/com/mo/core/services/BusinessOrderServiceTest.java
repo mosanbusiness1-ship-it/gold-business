@@ -18,12 +18,14 @@ import static org.mockito.Mockito.*;
 class BusinessOrderServiceTest {
     private BusinessOrderRepository orderRepository;
     private OrganisationMemberRepository memberRepository;
+    private OrganisationBillingService billingService;
     private BusinessOrderService service;
 
     @BeforeEach
     void setUp() {
         orderRepository = mock(BusinessOrderRepository.class);
         memberRepository = mock(OrganisationMemberRepository.class);
+        billingService = mock(OrganisationBillingService.class);
         service = new BusinessOrderService(
                 orderRepository,
                 mock(ProductRepository.class),
@@ -31,7 +33,8 @@ class BusinessOrderServiceTest {
                 mock(OrganisationRepository.class),
                 mock(UserNeedRepository.class),
                 mock(AuctionRepository.class),
-                memberRepository
+                memberRepository,
+                billingService
         );
     }
 
@@ -72,6 +75,10 @@ class BusinessOrderServiceTest {
         BusinessOrder organisationConfirmed = service.confirmPayment(10L, 2L, ORGANISATION, null);
         assertEquals(PAID, organisationConfirmed.getStatus());
         assertNotNull(organisationConfirmed.getPaidAt());
+
+        BusinessOrder repeatedConfirmation = service.confirmPayment(10L, 2L, ORGANISATION, "confirmation répétée");
+        assertSame(organisationConfirmed, repeatedConfirmation);
+        verify(billingService, times(1)).applyPlatformCommissionWhenPaid(organisationConfirmed);
     }
 
     @Test

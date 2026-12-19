@@ -29,6 +29,7 @@ public class BusinessOrderService {
     private final UserNeedRepository needRepository;
     private final AuctionRepository auctionRepository;
     private final OrganisationMemberRepository organisationMemberRepository;
+    private final OrganisationBillingService billingService;
 
     @Transactional
     public BusinessOrder createOrder(Long buyerId, CreateOrderRequest request) {
@@ -145,6 +146,21 @@ public class BusinessOrderService {
     @Transactional
     public BusinessOrder confirmPayment(Long orderId, Long actorId, PaymentPartyType partyType, String reason) {
         BusinessOrder order = findOrder(orderId);
+        if (order.getStatus() == OrderStatus.PAID) {
+            if (partyType == PaymentPartyType.SELLER && !Objects.equals(order.getSeller().getId(), actorId)) {
+                throw new IllegalArgumentException("Seul le vendeur concerné peut confirmer ce paiement");
+            }
+            if (partyType == PaymentPartyType.ORGANISATION) {
+                if (order.getOrganisation() == null) {
+                    throw new IllegalArgumentException("Cette commande n'est liée à aucune organisation");
+                }
+                requireOrganisationAuthority(order.getOrganisation(), actorId);
+            }
+            if (partyType != PaymentPartyType.SELLER && partyType != PaymentPartyType.ORGANISATION) {
+                throw new IllegalArgumentException("Cette partie ne peut pas confirmer depuis cet endpoint");
+            }
+            return order;
+        }
         if (order.getStatus() != OrderStatus.AWAITING_CONFIRMATION) {
             throw new IllegalStateException("La commande n'attend pas de confirmation de paiement");
         }
@@ -348,9 +364,10 @@ public class BusinessOrderService {
                         || (order.getOrganisation() != null && c.getPartyType() == PaymentPartyType.ORGANISATION))
                 .allMatch(c -> c.getStatus() == PaymentConfirmationStatus.CONFIRMED);
 
-        if (allConfirmed) {
+        if (allConfirmed && order.getStatus() != OrderStatus.PAID) {
             order.setStatus(OrderStatus.PAID);
-            order.setPaidAt(LocalDateTime.now());
+            order.setPaidAt(LocalDateTime.now(java.time.ZoneOffset.UTC));
+            billingService.applyPlatformCommissionWhenPaid(order);
         }
     }
 

@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -28,14 +31,16 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/public/users")
+@RequestMapping("/api/users")
 @RequiredArgsConstructor
+@PreAuthorize("isAuthenticated()")
 public class UserController {
 
     private final UserService userService;
     private final UserMapper userMapper;
 
     @GetMapping
+    @PreAuthorize("hasRole('ROOT')")
     @Operation(summary = "List users", description = "Return all users as UserDTO objects")
     public List<UserDTO> findAllUsers() {
         List<UserDTO> userDtos = new ArrayList<>();
@@ -48,7 +53,9 @@ public class UserController {
 
     @PutMapping("/{id}/email")
     @Operation(summary = "Update user email", description = "Update the email address for an existing user")
-    public ResponseEntity<?> updateEmail(@PathVariable Long id, @Valid @RequestBody UpdateEmailRequest request) {
+    public ResponseEntity<?> updateEmail(@PathVariable Long id, @Valid @RequestBody UpdateEmailRequest request,
+                                         Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
         Optional<User> optionalUser = userService.findById(id);
         if (optionalUser.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found.");
@@ -62,7 +69,9 @@ public class UserController {
 
     @PutMapping("/{id}/phone")
     @Operation(summary = "Update user phone", description = "Update the phone number for an existing user")
-    public ResponseEntity<?> updatePhoneNumber(@PathVariable Long id, @Valid @RequestBody UpdatePhoneRequest request) {
+    public ResponseEntity<?> updatePhoneNumber(@PathVariable Long id, @Valid @RequestBody UpdatePhoneRequest request,
+                                                Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
         Optional<User> optionalUser = userService.findById(id);
         if (optionalUser.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found.");
@@ -76,7 +85,9 @@ public class UserController {
 
     @PutMapping("/{id}/external-wallet-id")
     @Operation(summary = "Update user external wallet identifier", description = "Update the external wallet identifier for an existing user")
-    public ResponseEntity<?> updateExternalWalletId(@PathVariable Long id, @Valid @RequestBody UpdateExternalWalletIdRequest request) {
+    public ResponseEntity<?> updateExternalWalletId(@PathVariable Long id, @Valid @RequestBody UpdateExternalWalletIdRequest request,
+                                                     Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
         Optional<User> optionalUser = userService.findById(id);
         if (optionalUser.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found.");
@@ -86,5 +97,14 @@ public class UserController {
         user.setExternalWalletId(request.getExternalWalletId());
         userService.saveUser(user);
         return ResponseEntity.ok(userMapper.toDto(user));
+    }
+
+    private void requireSelfOrRoot(Long userId, Authentication authentication) {
+        boolean root = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ROOT".equals(authority.getAuthority()));
+        User actor = userService.findByEmail(authentication.getName());
+        if (!root && (actor == null || !userId.equals(actor.getId()))) {
+            throw new AccessDeniedException("Vous ne pouvez modifier que vos propres données");
+        }
     }
 }

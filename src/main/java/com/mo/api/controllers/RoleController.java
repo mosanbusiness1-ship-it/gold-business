@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 
 @CrossOrigin
-@RequestMapping("/public/roles")
+@RequestMapping("/api/roles")
 @RestController
 public class RoleController {
 
@@ -34,6 +35,7 @@ public class RoleController {
     }
 
     @PostMapping("/roles")
+    @PreAuthorize("hasRole('ROOT')")
     @Operation(summary = "Create role", description = "Create a new role in the system")
     public ResponseEntity<Role> createRole(@RequestBody CreateRoleRequest request) {
         Role createdRole = roleService.createRole(request.getName());
@@ -43,6 +45,7 @@ public class RoleController {
 
     // Vérifie si l'utilisateur est un administrateur
     @GetMapping("/check-admin")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Check admin", description = "Return true when the authenticated user has admin privileges")
     public boolean isAdmin(Authentication authentication) {
         return roleService.isAdmin(authentication);
@@ -50,6 +53,7 @@ public class RoleController {
 
     // Vérifie si l'utilisateur est un root
     @GetMapping("/check-root")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Check root", description = "Return true when the authenticated user has root privileges")
     public boolean isRoot(Authentication authentication) {
         return roleService.isRoot(authentication);
@@ -57,6 +61,7 @@ public class RoleController {
     
     // Récupérer les rôles de l'utilisateur actuellement authentifié
     @GetMapping("/roles")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get roles", description = "Return the list of granted authorities for the authenticated user")
     public List<String> getRoles(Authentication authentication) {
         Collection<? extends GrantedAuthority> authorities = authentication.getAuthorities();
