@@ -61,6 +61,10 @@ public class OrganisationProductMeta {
 
     private Integer customerReviewCount;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean certified = false;
+
     // Commission percentage the organisation applies on this product (optional)
     @Column(precision = 5, scale = 2)
     private BigDecimal commissionPercent;

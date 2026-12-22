@@ -47,6 +47,7 @@ import com.mo.core.dtos.organisationsDtos.EscrowTransactionDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteeClaimRequestDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteeClaimResolveRequestDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationDTO;
+import com.mo.core.dtos.organisationsDtos.OrganisationCertifierDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationProductScoreRequest;
 import com.mo.core.dtos.organisationsDtos.OrganisationStats;
 import com.mo.core.dtos.organisationsDtos.OrganisationWithProductsDTO;
@@ -702,6 +703,15 @@ public class OrganisationController {
         response.put("content", result);
 
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/products/{productId}/certifiers")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Get product certifying organisations",
+               description = "Return the organisations that currently certify this product")
+    public ResponseEntity<List<OrganisationCertifierDTO>> getProductCertifyingOrganisations(
+            @PathVariable Long productId) {
+        return ResponseEntity.ok(organisationService.getProductCertifyingOrganisations(productId));
     }
 
     // SEARCH AND STATISTICS

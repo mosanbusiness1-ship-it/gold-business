@@ -1,0 +1,2 @@
+ALTER TABLE organisation_product_meta
+    ADD COLUMN IF NOT EXISTS certified BOOLEAN NOT NULL DEFAULT FALSE;

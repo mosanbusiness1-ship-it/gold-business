@@ -23,6 +23,7 @@ import com.mo.core.dtos.organisationsDtos.OrganisationReviewDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteePolicyDTO;
 import com.mo.core.dtos.organisationsDtos.CommissionConfigDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationProductMetaDTO;
+import com.mo.core.dtos.organisationsDtos.OrganisationCertifierDTO;
 import com.mo.core.enums.MemberStatus;
 import com.mo.core.enums.MemberType;
 import com.mo.core.enums.OrganisationStatus;
@@ -506,6 +507,17 @@ public class OrganisationService {
         if (!removed) {
             throw new IllegalStateException("Product not found in organisation");
         }
+
+        productMetaRepository.findByIdOrganisationIdAndIdProductId(organisationId, productId)
+            .filter(OrganisationProductMeta::isCertified)
+            .ifPresent(meta -> {
+                meta.setCertified(false);
+                productMetaRepository.save(meta);
+                productRepository.findById(productId).ifPresent(product -> {
+                    product.setCertified(productMetaRepository.existsByIdProductIdAndCertifiedTrue(productId));
+                    productRepository.save(product);
+                });
+            });
         
         return organisationRepository.save(organisation);
     }
@@ -1334,9 +1346,36 @@ public class OrganisationService {
 	        throw new IllegalStateException("Product is not part of this organisation");
 	    }
 
-	    product.setCertified(certified);
-	    return productRepository.save(product);
+
+        OrganisationProductMeta meta = productMetaRepository
+            .findByIdOrganisationIdAndIdProductId(organisationId, productId)
+            .orElseGet(() -> OrganisationProductMeta.builder()
+                .id(new com.mo.core.model.organisations.OrganisationProductMetaId(organisationId, productId))
+                .organisation(organisation)
+                .product(product)
+                .build());
+        meta.setCertified(certified);
+        productMetaRepository.save(meta);
+
+        product.setCertified(productMetaRepository.existsByIdProductIdAndCertifiedTrue(productId));
+        return productRepository.save(product);
 	}
+
+    @Transactional(readOnly = true)
+    public List<OrganisationCertifierDTO> getProductCertifyingOrganisations(Long productId) {
+        productRepository.findById(productId)
+            .orElseThrow(() -> new EntityNotFoundException("Product not found"));
+
+        return productMetaRepository.findByIdProductIdAndCertifiedTrueOrderByOrganisationNameAsc(productId)
+            .stream()
+            .map(meta -> meta.getOrganisation())
+            .map(organisation -> new OrganisationCertifierDTO(
+                organisation.getId(),
+                organisation.getName(),
+                organisation.getLogoUrl(),
+                organisation.getType()))
+            .toList();
+    }
 
 	public List<com.mo.core.dtos.OrganisationInvitationDTO> getOrganisationInvitations(Long organisationId) {
        Organisation organisation = organisationRepository.findById(organisationId)

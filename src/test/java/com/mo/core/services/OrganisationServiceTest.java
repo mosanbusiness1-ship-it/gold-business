@@ -3,6 +3,7 @@ package com.mo.core.services;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.mo.auth.User;
@@ -95,5 +96,39 @@ public class OrganisationServiceTest {
         verify(productMetaRepository).save(metaCaptor.capture());
         OrganisationProductMeta meta = metaCaptor.getValue();
         assertEquals(4, meta.getOrgScore());
+    }
+
+    @Test
+    void certifyProduct_shouldPersistCertificationForOrganisation() {
+        when(organisationRepository.findById(10L)).thenReturn(Optional.of(org));
+        when(productRepository.findById(222L)).thenReturn(Optional.of(product));
+        when(productMetaRepository.findByIdOrganisationIdAndIdProductId(10L, 222L))
+            .thenReturn(Optional.empty());
+        when(productMetaRepository.existsByIdProductIdAndCertifiedTrue(222L)).thenReturn(true);
+        when(productRepository.save(product)).thenReturn(product);
+
+        organisationService.certifyProduct(10L, 222L, true);
+
+        ArgumentCaptor<OrganisationProductMeta> metaCaptor =
+            ArgumentCaptor.forClass(OrganisationProductMeta.class);
+        verify(productMetaRepository).save(metaCaptor.capture());
+        assertTrue(metaCaptor.getValue().isCertified());
+        assertEquals(10L, metaCaptor.getValue().getOrganisation().getId());
+        assertTrue(product.isCertified());
+    }
+
+    @Test
+    void getProductCertifyingOrganisations_returnsOnlyCertifiedOrganisationMeta() {
+        when(productRepository.findById(222L)).thenReturn(Optional.of(product));
+        when(productMetaRepository.findByIdProductIdAndCertifiedTrueOrderByOrganisationNameAsc(222L))
+            .thenReturn(List.of(OrganisationProductMeta.builder()
+                .organisation(org)
+                .certified(true)
+                .build()));
+
+        var certifiers = organisationService.getProductCertifyingOrganisations(222L);
+
+        assertEquals(1, certifiers.size());
+        assertEquals(10L, certifiers.get(0).id());
     }
 }
