@@ -2,6 +2,7 @@ package com.mo.auth;
 
 
 import java.util.Date;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,7 @@ public class AuthenticationService {
         user.setFullName(input.getFullName());
         user.setEmail(input.getEmail());
         user.setPassword(passwordEncoder.encode(input.getPassword()));
+        user.setLanguage(normalizeLanguage(input.getLanguage()));
         user.setCreatedAt(new Date());
         user.setUpdatedAt(new Date());
 
@@ -83,6 +85,13 @@ public class AuthenticationService {
     public User loadUserById(Long userId) {
         return userRepository.findById(userId)
             .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
+    }
+
+    private String normalizeLanguage(String language) {
+        if (language == null || language.isBlank()) {
+            return "fr";
+        }
+        return Locale.forLanguageTag(language.replace('_', '-')).toLanguageTag();
     }
 }
 

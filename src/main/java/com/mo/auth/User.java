@@ -44,6 +44,10 @@ public class User implements UserDetails, OAuth2User {
     
     private String phoneNumber;
 
+    @Builder.Default
+    @Column(name = "language", nullable = false, length = 16)
+    private String language = "fr";
+
     @JsonIgnore
     private String password;
 

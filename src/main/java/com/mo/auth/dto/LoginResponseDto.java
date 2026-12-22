@@ -49,4 +49,7 @@ public class LoginResponseDto {
 
     @Schema(description = "Token expiration time in milliseconds", example = "360000")
     private long expiresIn;
+
+    @Schema(description = "User's preferred language tag", example = "fr-CA")
+    private String language;
 }

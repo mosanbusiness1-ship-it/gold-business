@@ -51,4 +51,7 @@ public class TwoFaResponseDto {
 
     @Schema(description = "User ID to use in 2FA verification request", example = "1")
     private Long userId;
+
+    @Schema(description = "User's preferred language tag", example = "fr-CA")
+    private String language;
 }

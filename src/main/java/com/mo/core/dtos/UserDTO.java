@@ -41,6 +41,8 @@ public class UserDTO {
 
 	    private String phoneNumber;
 
+	    private String language;
+
 	    private List<Role> roles;
 
 	    private String encryptedSecret;

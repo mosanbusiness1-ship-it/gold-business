@@ -24,6 +24,8 @@ import com.mo.core.dtos.UserDTO;
 import com.mo.core.dtos.usersDtos.UpdateEmailRequest;
 import com.mo.core.dtos.usersDtos.UpdatePhoneRequest;
 import com.mo.core.dtos.usersDtos.UpdateExternalWalletIdRequest;
+import com.mo.core.dtos.usersDtos.UpdateLanguageRequest;
+import com.mo.auth.dto.UserSummaryDto;
 import com.mo.core.services.UserService;
 import com.mo.mappers.UserMapper;
 
@@ -97,6 +99,28 @@ public class UserController {
         user.setExternalWalletId(request.getExternalWalletId());
         userService.saveUser(user);
         return ResponseEntity.ok(userMapper.toDto(user));
+    }
+
+    @PutMapping("/{id}/language")
+    @Operation(summary = "Update user preferred language", description = "Update the language tag used for this user's experience")
+    public ResponseEntity<?> updateLanguage(@PathVariable Long id, @Valid @RequestBody UpdateLanguageRequest request,
+                                             Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
+        Optional<User> optionalUser = userService.findById(id);
+        if (optionalUser.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found.");
+        }
+
+        User user = optionalUser.get();
+        user.setLanguage(java.util.Locale.forLanguageTag(request.getLanguage().replace('_', '-')).toLanguageTag());
+        userService.saveUser(user);
+
+        UserSummaryDto response = new UserSummaryDto();
+        response.setId(user.getId());
+        response.setEmail(user.getEmail());
+        response.setFullName(user.getFullName());
+        response.setLanguage(user.getLanguage());
+        return ResponseEntity.ok(response);
     }
 
     private void requireSelfOrRoot(Long userId, Authentication authentication) {

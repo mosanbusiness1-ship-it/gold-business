@@ -53,4 +53,7 @@ public class UserSummaryDto {
 
     @Schema(description = "User full name", example = "John Doe")
     private String fullName;
+
+    @Schema(description = "Preferred language tag", example = "fr-CA")
+    private String language;
 }

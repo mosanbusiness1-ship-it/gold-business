@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
 import org.springframework.web.client.RestTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -63,12 +64,12 @@ public class AuthenticationController {
             content = @Content(
                 mediaType = "application/json",
                 examples = @ExampleObject(
-                    value = "{\"email\": \"user@example.com\", \"password\": \"Secret123!\", \"fullName\": \"User Example\"}"
+                    value = "{\"email\": \"user@example.com\", \"password\": \"Secret123!\", \"fullName\": \"User Example\", \"language\": \"fr-CA\"}"
                 )
             )
         )
     )
-    public ResponseEntity<SignupResponseDto> register(@RequestBody RegisterUserDto registerUserDto) {
+    public ResponseEntity<SignupResponseDto> register(@Valid @RequestBody RegisterUserDto registerUserDto) {
         User registeredUser = authenticationService.signup(registerUserDto);
         String jwtToken = jwtService.generateToken(registeredUser);
 
@@ -76,6 +77,7 @@ public class AuthenticationController {
         userSummary.setId(registeredUser.getId());
         userSummary.setEmail(registeredUser.getEmail());
         userSummary.setFullName(registeredUser.getFullName());
+        userSummary.setLanguage(registeredUser.getLanguage());
 
         SignupResponseDto response = new SignupResponseDto();
         response.setToken(jwtToken);
@@ -105,12 +107,14 @@ public class AuthenticationController {
             TwoFaResponseDto response = new TwoFaResponseDto();
             response.setMessage("2FA required");
             response.setUserId(authenticatedUser.getId());
+            response.setLanguage(authenticatedUser.getLanguage());
             return ResponseEntity.ok(response);
         } else {
             String jwtToken = jwtService.generateToken(authenticatedUser);
             LoginResponseDto response = new LoginResponseDto();
             response.setToken(jwtToken);
             response.setExpiresIn(360000);
+            response.setLanguage(authenticatedUser.getLanguage());
             return ResponseEntity.ok(response);
         }
     }
@@ -144,6 +148,7 @@ public class AuthenticationController {
         LoginResponseDto response = new LoginResponseDto();
         response.setToken(jwtToken);
         response.setExpiresIn(360000);
+        response.setLanguage(user.getLanguage());
         return ResponseEntity.ok(response);
     }
 
