@@ -40,7 +40,6 @@ import com.mo.core.model.organisations.OrganisationMember;
 import com.mo.core.model.organisations.OrganisationMemberId;
 import com.mo.core.model.organisations.OrganisationInvitation;
 import com.mo.core.model.organisations.OrganisationProductMeta;
-import com.mo.core.model.organisations.OrganisationRatingSummary;
 import com.mo.core.model.organisations.GuaranteePolicy;
 import com.mo.core.model.organisations.CommissionTransaction;
 import com.mo.core.model.products.AbstractProduct;
@@ -435,15 +434,7 @@ public class OrganisationService {
         double avg = reviews.stream().mapToInt(OrganisationProductReview::getOrgScore).average().orElse(0.0);
         int count = reviews.size();
 
-        OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
-            .orElseGet(() -> OrganisationRatingSummary.builder()
-                .organisationId(organisationId)
-                .organisation(organisation)
-                .build());
-
-        summary.setAverageOrgScore(avg);
-        summary.setTotalProductsScored(count);
-        ratingSummaryRepository.save(summary);
+        ratingSummaryRepository.upsertProductReviewSummary(organisationId, avg, count);
 
         return saved;
     }
@@ -456,14 +447,9 @@ public class OrganisationService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getOrganisationRatingSummary(Long organisationId) {
-        Organisation organisation = organisationRepository.findById(organisationId)
-            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
-
-        OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
-            .orElseGet(() -> OrganisationRatingSummary.builder()
-                .organisationId(organisationId)
-                .organisation(organisation)
-                .build());
+        if (!organisationRepository.existsById(organisationId)) {
+            throw new EntityNotFoundException("Organisation not found");
+        }
 
         List<OrganisationReview> reviews = organisationReviewRepository.findByOrganisationId(organisationId);
         double averageCustomerScore = reviews.stream()
@@ -480,13 +466,6 @@ public class OrganisationService {
         int totalProductsScored = organisationProductReviews.size();
         int totalCustomerReviews = reviews.size();
         int verifiedPurchaseReviews = (int) reviews.stream().filter(OrganisationReview::isVerifiedPurchase).count();
-
-        summary.setAverageCustomerScore(averageCustomerScore);
-        summary.setAverageOrgScore(averageOrgScore);
-        summary.setTotalProductsScored(totalProductsScored);
-        summary.setTotalCustomerReviews(totalCustomerReviews);
-        summary.setVerifiedPurchaseReviews(verifiedPurchaseReviews);
-        ratingSummaryRepository.save(summary);
 
         return Map.of(
             "organisationId", organisationId,
@@ -1083,20 +1062,16 @@ public class OrganisationService {
 	        .average()
 	        .orElse(0.0);
 	    
-	    Organisation organisation = organisationRepository.findById(organisationId)
-	        .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
-	    
-	    OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
-	        .orElseGet(() -> OrganisationRatingSummary.builder()
-	            .organisationId(organisationId)
-	            .organisation(organisation)
-	            .build());
-	    
-	    summary.setAverageCustomerScore(averageRating);
-	    summary.setTotalCustomerReviews(reviews.size());
-	    summary.setVerifiedPurchaseReviews((int) reviews.stream().filter(OrganisationReview::isVerifiedPurchase).count());
-	    
-	    ratingSummaryRepository.save(summary);
+        int verifiedPurchaseReviews = (int) reviews.stream()
+            .filter(OrganisationReview::isVerifiedPurchase)
+            .count();
+
+        // Atomic PostgreSQL upsert avoids merge/update races for the assigned @MapsId key.
+        ratingSummaryRepository.upsertCustomerReviewSummary(
+            organisationId,
+            averageRating,
+            reviews.size(),
+            verifiedPurchaseReviews);
 	}
 
         /**
