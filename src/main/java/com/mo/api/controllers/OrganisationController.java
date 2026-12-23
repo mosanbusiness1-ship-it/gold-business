@@ -1175,7 +1175,7 @@ public class OrganisationController {
     }
     
     @PostMapping("/{orgId}/needs/bulk")
-    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @PreAuthorize("@organisationSecurity.canPublishNeed(authentication, #orgId)")
     @Transactional
     public ResponseEntity<?> createNeedsForOrganisation(
             @PathVariable Long orgId,

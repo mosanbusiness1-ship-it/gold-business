@@ -106,13 +106,12 @@ public class OrganisationSecurity {
         Organisation org = organisationService.getOrganisationById(organisationId)
                 .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
 
+        // Toute organisation publique est ouverte à la publication pour tout utilisateur connecté.
         if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
-            if (org.isRestrictedToAdminsOnly()) {
-                return isAdminOfOrganisation(authentication, organisationId);
-            }
-            return hasOrgPermission(authentication, organisationId, Set.of("ADMIN", "OWNER", "SELLER"));
+            return true;
         }
 
+        // Les organisations protégées et privées limitent la publication aux membres autorisés.
         if (!membershipService.isMember(user.getId(), organisationId)) {
             return false;
         }
@@ -129,15 +128,21 @@ public class OrganisationSecurity {
         Organisation org = organisationService.getOrganisationById(organisationId)
                 .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
 
+        // Toute organisation publique permet la publication à tout utilisateur connecté.
         if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
-            return !org.isRestrictedToAdminsOnly() || isAdminOfOrganisation(authentication, organisationId);
+            return true;
         }
 
+        // Organisation protégée ou privée : uniquement les membres autorisés.
         if (!membershipService.isMember(user.getId(), organisationId)) {
             return false;
         }
 
-        return !org.isRestrictedToAdminsOnly() || isAdminOfOrganisation(authentication, organisationId);
+        if (org.isRestrictedToAdminsOnly()) {
+            return isAdminOfOrganisation(authentication, organisationId);
+        }
+
+        return hasOrgPermission(authentication, organisationId, Set.of("ADMIN", "OWNER", "SELLER"));
     }
     
     public boolean canAccessProducts(Authentication authentication, Long organisationId) {
