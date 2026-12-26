@@ -2,6 +2,7 @@ package com.mo.core.services;
 import com.mo.auth.User;
 import com.mo.core.dtos.CreateAuctionDTO;
 import com.mo.core.dtos.auctions.AuctionRequest;
+import com.mo.core.events.AuctionPublishedEvent;
 import com.mo.core.model.auctions.Auction;
 import com.mo.core.model.needs.AbstractUserNeed;
 import com.mo.core.model.organisations.Organisation;
@@ -12,6 +13,7 @@ import com.mo.repositories.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -31,17 +33,20 @@ public class AuctionService {
     private final OrganisationService organisationService;
     private final UserRepository userRepository;
     private final OrganisationPolicyService organisationPolicyService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Autowired
     public AuctionService(AuctionRepository auctionRepository, ProductRepository productRepository,
                           UserNeedService userNeedService, OrganisationService organisationService,
-                          UserRepository userRepository, OrganisationPolicyService organisationPolicyService) {
+                          UserRepository userRepository, OrganisationPolicyService organisationPolicyService,
+                          ApplicationEventPublisher eventPublisher) {
         this.auctionRepository = auctionRepository;
         this.productRepository = productRepository;
         this.userNeedService = userNeedService;
         this.organisationService = organisationService;
         this.userRepository = userRepository;
         this.organisationPolicyService = organisationPolicyService;
+        this.eventPublisher = eventPublisher;
     }
 
     // Méthode utilitaire pour convertir Auction -> CreateAuctionDTO
@@ -108,8 +113,13 @@ public class AuctionService {
 //        return toDTO(saved);
     }
 
+    @Transactional
     public CreateAuctionDTO save(Auction a) {
+        boolean isNew = a.getId() == null;
         Auction saved = auctionRepository.save(a);
+        if (isNew && saved.isActived()) {
+            eventPublisher.publishEvent(new AuctionPublishedEvent(this, saved));
+        }
         return toDTO(saved);
     }
 
@@ -150,7 +160,7 @@ public class AuctionService {
         savedNeed.setUser(currentUser);
         organisationPolicyService.validateNeed(orgId, savedNeed);
         organisationPolicyService.validateAuction(orgId, savedNeed);
-        savedNeed = userNeedService.createNeed(savedNeed);
+        savedNeed = userNeedService.createNeedForAuction(savedNeed);
 
         organisationService.attachNeedToOrganisations(savedNeed, List.of(orgId));
 
@@ -160,7 +170,11 @@ public class AuctionService {
         auction.setActived(request.isActived());
         auction.setNeed(savedNeed);
 
-        return auctionRepository.save(auction);
+        Auction savedAuction = auctionRepository.save(auction);
+        if (savedAuction.isActived()) {
+            eventPublisher.publishEvent(new AuctionPublishedEvent(this, savedAuction));
+        }
+        return savedAuction;
     }
 
     public List<Auction> findByNeedOwnerId(Long userId) {

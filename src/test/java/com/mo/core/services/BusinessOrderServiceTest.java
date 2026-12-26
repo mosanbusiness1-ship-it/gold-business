@@ -7,6 +7,7 @@ import com.mo.core.repositories.jpa.*;
 import com.mo.repositories.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 
@@ -20,12 +21,14 @@ class BusinessOrderServiceTest {
     private OrganisationMemberRepository memberRepository;
     private OrganisationBillingService billingService;
     private BusinessOrderService service;
+    private ApplicationEventPublisher eventPublisher;
 
     @BeforeEach
     void setUp() {
         orderRepository = mock(BusinessOrderRepository.class);
         memberRepository = mock(OrganisationMemberRepository.class);
         billingService = mock(OrganisationBillingService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         service = new BusinessOrderService(
                 orderRepository,
                 mock(ProductRepository.class),
@@ -34,7 +37,8 @@ class BusinessOrderServiceTest {
                 mock(UserNeedRepository.class),
                 mock(AuctionRepository.class),
                 memberRepository,
-                billingService
+                billingService,
+                eventPublisher
         );
     }
 

@@ -8,6 +8,7 @@ import com.mo.core.dtos.JsonMapConverter;
 import com.mo.core.enums.Currency;
 import com.mo.core.enums.ProductType;
 import com.mo.core.visitors.product_visitors.ProductVisitor;
+import com.mo.core.model.organisations.Organisation;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
@@ -22,8 +23,10 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
@@ -147,6 +150,19 @@ public abstract class AbstractProduct {
 
     public void setTechnicalSheet(Map<String, Object> technicalSheet) {
         this.technicalSheet = technicalSheet;
+    }
+
+    @ManyToMany(mappedBy = "products")
+    @JsonIgnore
+    private Set<Organisation> organisations = new HashSet<>();
+
+    // Getter et Setter pour organisations
+    public Set<Organisation> getOrganisations() {
+        return organisations;
+    }
+
+    public void setOrganisations(Set<Organisation> organisations) {
+        this.organisations = organisations;
     }
 }
 

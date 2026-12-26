@@ -1,22 +1,17 @@
 package com.mo.core.eventsconsumers;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.time.Instant;
 
 import org.hibernate.Hibernate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
-import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.stereotype.Component;
 import org.springframework.context.ApplicationEventPublisher;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mo.auth.User;
 import com.mo.core.model.products.AbstractProduct;
@@ -25,18 +20,9 @@ import com.mo.core.dtos.ProductAndMatchedNeedsDTO;
 import com.mo.core.dtos.autoPurchase.AutoPurchaseDTO;
 import com.mo.core.dtos.NotificationData;
 import com.mo.notification.events.NotificationEvent;
-import com.mo.core.kafka.consumers.MessageConsumer;
 import com.mo.core.kafka.producers.MessageProducer;
-import com.mo.core.model.auctions.Auction;
 import com.mo.core.model.needs.AbstractUserNeed;
-import com.mo.core.services.AuctionService;
-import com.mo.core.services.ElasticsearchService;
-import com.mo.core.services.ProductService;
-import com.mo.core.services.UserNeedService;
 import com.mo.core.services.UserService;
-import com.mo.core.visitors.need_visitors.UserNeedIndexerVisitor;
-import com.mo.core.visitors.product_visitors.ProductVisitor;
-import com.mo.mappers.productsMappers.ProductMapperJackson;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -44,43 +30,15 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class InternalMessageConsumer {
 
-	@Autowired
-	private MessageProducer messageProducer;
-	
-	@Autowired
-	private ObjectMapper objectMapper;
-	
-	@Autowired
-	private ElasticsearchService elasticsearchService;
-	
-	@Autowired
-	private ProductService productService;
-	
-	@Autowired
-	private UserService userService;
-	
-	@Autowired
-	private AuctionService auctionService;
-	
-	@Autowired
-	private UserNeedService userNeedService;
-	
-	@Autowired
-	private ProductVisitor<Double> qualityEvaluationVisitor;
-	
-	@Autowired
-	ProductMapperJackson productMapperVisitorJackson;
-	
-    private static final Logger logger = LoggerFactory.getLogger(MessageConsumer.class);
-
-    private static final String INDEX_NAME = "userneeds";
+    @Autowired
+    private MessageProducer messageProducer;
 
     @Autowired
-    private ElasticsearchOperations elasticsearchOperations;
+    private ObjectMapper objectMapper;
 
     @Autowired
-    private UserNeedIndexerVisitor indexerVisitor;
-    
+    private UserService userService;
+
     private final String viewDetailsLink = "http://localhost:3000/gb/product";
 
     @Autowired
@@ -94,7 +52,6 @@ public class InternalMessageConsumer {
             log.warn("No product found in the filteredSimilarMatch event");
             return;
         }
-
         if (data.getNeeds() == null || data.getNeeds().isEmpty()) {
             log.warn("No needs found in the filteredSimilarMatch event");
             return;
@@ -109,10 +66,10 @@ public class InternalMessageConsumer {
             try {
                 User user = need.getUser();
                 NotificationData notificationData = new NotificationData();
-
                 notificationData.setUserName(user.getName());
                 notificationData.setUserEmail(user.getEmail());
                 notificationData.setUserPhoneNumber(user.getPhoneNumber());
+                notificationData.setUserLanguage(user.getLanguage());
                 notificationData.setProductName(data.getProduct().getName());
                 notificationData.setProductAmount(data.getProduct().getPrice());
                 notificationData.setProductCurrency(data.getProduct().getCurrency());
@@ -124,16 +81,8 @@ public class InternalMessageConsumer {
                 notificationData.setProductId(data.getProduct().getId());
                 notificationData.setEventTimestamp(Instant.now().toString());
                 notificationData.setDetails("Similar match notification for product and user needs.");
-
-                if (need.getId() != null) {
-                    notificationData.setNeedId(need.getId());
-                }
-          
-
-                // String message = objectMapper.writeValueAsString(notificationData);
-                // messageProducer.send("nytify-user-for-similarMatches", message);
+                notificationData.setNeedId(need.getId());
                 eventPublisher.publishEvent(new NotificationEvent(this, notificationData));
-
                 log.info("Notification sent to user {} for product {}", user.getId(), data.getProduct().getId());
             } catch (Exception ex) {
                 log.error("Error while sending notification for need: {}", need, ex);
@@ -209,6 +158,7 @@ public class InternalMessageConsumer {
                 data.setUserEmail(user.getEmail());
                 data.setUserFullName(user.getFullName());
                 data.setUserPhoneNumber(user.getPhoneNumber());
+                data.setUserLanguage(user.getLanguage());
                 data.setProductName(needProduct.getName());
                 data.setNeedDescription(need.getDescription());
                 data.setProductAmount(needProduct.getPrice());
@@ -265,93 +215,4 @@ public class InternalMessageConsumer {
 	}
 	
 	
-	@EventListener
-	public void onAuctionEnded(AuctionEndedEvent event) {
-	    Auction auction = event.getAuction();
-	    List<AbstractProduct> products = auctionService.getProducts(auction.getId());
-
-	    if (products.isEmpty()) {
-	        log.warn("No products found for auction {}", auction.getId());
-	        return;
-	    }
-
-	    BigDecimal maxPrice = auction.getNeed().getMaxPrice();
-	    if (maxPrice == null || maxPrice.compareTo(BigDecimal.ZERO) <= 0) {
-	        log.warn("Auction {} has invalid maxPrice", auction.getId());
-	        return;
-	    }
-
-	    double alpha = 0.6;
-
-	    AbstractProduct winningProduct = products.stream()
-	        .max(Comparator.comparingDouble(p -> {
-	            double quality = p.accept(qualityEvaluationVisitor);
-	            double priceScore = 1 - (p.getPrice().doubleValue() / maxPrice.doubleValue());
-	            return alpha * priceScore + (1 - alpha) * quality;
-	        }))
-	        .orElse(null);
-
-	    if (winningProduct == null) {
-	        log.warn("No winning product for auction {}", auction.getId());
-	        return;
-	    }
-
-	    AbstractUserNeed need = auction.getNeed();
-	    User user = need.getUser();
-	    if (user == null) {
-	        log.warn("Auction {} need has no user assigned", auction.getId());
-	        return;
-	    }
-
-	    try {
-	        NotificationData notificationData = new NotificationData();
-	        notificationData.setUserName(user.getName());
-	        notificationData.setUserEmail(user.getEmail());
-	        notificationData.setUserPhoneNumber(user.getPhoneNumber());
-	        notificationData.setProductName(winningProduct.getName());
-	        notificationData.setProductAmount(winningProduct.getPrice());
-	        notificationData.setProductCurrency(winningProduct.getCurrency());
-	        notificationData.setProductQuantity(need.getQuantity());
-	        notificationData.setViewDetailsLink(viewDetailsLink);
-            notificationData.setEventType("auction_event");
-            notificationData.setMatchType("auction_win");
-            notificationData.setAuctionId(auction.getId());
-            notificationData.setNeedId(need.getId());
-            notificationData.setProductId(winningProduct.getId());
-            notificationData.setEventTimestamp(Instant.now().toString());
-            notificationData.setDetails("Auction ended and winning product selected based on price/quality score.");
-
-	        // String message = objectMapper.writeValueAsString(notificationData);
-	        // messageProducer.send("notify-user-for-winningAuction", message);
-	        eventPublisher.publishEvent(new NotificationEvent(this, notificationData));
-	        log.info("Notification sent to user {} for winning product {} in auction {}",
-	                user.getId(), winningProduct.getId(), auction.getId());
-
-	        if (need.isAutoPurchase()) {
-	            AutoPurchaseDTO autoPurchaseDto = new AutoPurchaseDTO(
-                    user.getExternalWalletId(),
-                    winningProduct.getOwner().getExternalWalletId(),
-	                    winningProduct.getId(),
-	                    winningProduct.getName(),
-	                    need.getQuantity(),
-	                    winningProduct.getCurrency(),
-	                    winningProduct.getPrice().multiply(BigDecimal.valueOf(need.getQuantity()))
-	            );
-	            messageProducer.send("auto-purchase", objectMapper.writeValueAsString(autoPurchaseDto))
-	                    .thenAccept(result -> log.info("✔ AutoPurchase envoyé : {}", autoPurchaseDto))
-	                    .exceptionally(ex -> {
-	                        log.error("❌ Erreur Kafka pour AutoPurchaseDTO : {}", autoPurchaseDto, ex);
-	                        return null;
-	                    });
-	        }
-
-	    } catch (Exception ex) {
-	        log.error("Error while sending notification for auction {}: {}", auction.getId(), ex.getMessage(), ex);
-	    }
-
-	    auction.setActived(false);
-	    auctionService.save(auction);
-	}
-
-
 }

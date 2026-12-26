@@ -128,7 +128,7 @@ public class AuctionController {
 
         AbstractUserNeed savedNeed = needService.createFromDto(request.getNeed());
         savedNeed.setUser(currentUser);
-        savedNeed = needService.createNeed(savedNeed);
+        savedNeed = needService.createNeedForAuction(savedNeed);
 
         Auction auction = new Auction();
         auction.setStartedAt(request.getStartedAt());

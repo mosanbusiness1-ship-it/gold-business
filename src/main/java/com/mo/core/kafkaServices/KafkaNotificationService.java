@@ -48,6 +48,7 @@ public class KafkaNotificationService {
             data.setUserName(user.getName());
             data.setUserEmail(user.getEmail());
             data.setUserPhoneNumber(user.getPhoneNumber());
+            data.setUserLanguage(user.getLanguage());
             data.setProductName(product.getName());
             data.setProductAmount(product.getPrice());
             data.setProductCurrency(product.getCurrency());

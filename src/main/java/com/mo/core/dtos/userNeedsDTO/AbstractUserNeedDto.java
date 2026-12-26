@@ -68,6 +68,9 @@ public abstract class AbstractUserNeedDto {
 
     private String description;
 
+    @JsonProperty("target_city")
+    private String targetCity;
+
     private NeedType type;
 
     @JsonProperty("photo_urls")

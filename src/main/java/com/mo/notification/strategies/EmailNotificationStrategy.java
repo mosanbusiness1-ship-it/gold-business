@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mo.core.dtos.NotificationData;
+import com.mo.notification.services.NotificationMessageLocalizer;
 
 import com.sendgrid.*;
 import com.sendgrid.helpers.mail.Mail;
@@ -23,7 +24,7 @@ public class EmailNotificationStrategy implements NotificationStrategy<Notificat
     @Value("${notification.email.sendgrid-api-key}")
     private String sendgridApiKey;
 
-    private static final String PLATFORM_NAME = "Golden Business";
+    private static final String PLATFORM_NAME = "ODM";
 
     @Override
     public void send(NotificationData payload) {
@@ -36,22 +37,14 @@ public class EmailNotificationStrategy implements NotificationStrategy<Notificat
         }
 
         // Sujet du mail
-        String subject = "[" + PLATFORM_NAME + "] Notification produit";
-
+        String subject = NotificationMessageLocalizer.emailSubject(payload);
         // Contenu du mail
-        StringBuilder contentBuilder = new StringBuilder();
-        contentBuilder.append("Bonjour ").append(payload.getUserName() != null ? payload.getUserName() : "").append(",\n\n")
-                .append("Offre disponible pour votre besoin"+ payload.getNeedDescription() + ":\n")
-                .append(" - Nom : ").append(payload.getProductName()).append("\n")
-                .append(" - Quantité : ").append(payload.getProductQuantity()).append("\n")
-                .append(" - Montant : ").append(payload.getProductAmount()).append(" ").append(payload.getProductCurrency()).append("\n")
-                .append(" - Cliquez sur ce lien pour voir les détails : ").append(payload.getViewDetailsLink()).append("\n\n")
-                .append("Merci pour votre confiance.\nL'équipe ").append(PLATFORM_NAME);
+        String body = NotificationMessageLocalizer.whatsappOrSmsMessage(payload);
 
         try {
             Email from = new Email(fromEmail, PLATFORM_NAME);
             Email toEmail = new Email(to);
-            Content content = new Content("text/plain", contentBuilder.toString());
+            Content content = new Content("text/html", body);
             Mail mail = new Mail(from, subject, toEmail, content);
 
             SendGrid sg = new SendGrid(sendgridApiKey);

@@ -27,6 +27,8 @@ import com.mo.core.visitors.product_visitors.ProductIndexerVisitor;
 import com.mo.core.factories.UserNeedFactory;
 import com.mo.core.dtos.userNeedsDTO.AbstractUserNeedDto;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +49,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
+import com.mo.core.events.NeedPublishedEvent;
 
 @Slf4j
 @Service
@@ -61,6 +64,7 @@ public class UserNeedService {
     private final ObjectMapper objectMapper;
     private final MessageProducer messageProducer;
     private final UserNeedVisitor<AbstractUserNeed> createUserNeedVisitor;
+    private final ApplicationEventPublisher eventPublisher;
 
     public UserNeedService(
             UserNeedRepository userNeedRepository,
@@ -71,7 +75,8 @@ public class UserNeedService {
             UserNeedFactory userNeedFactory,
             ObjectMapper objectMapper,
             MessageProducer messageProducer,
-            @Qualifier("createUserNeedVisitor") UserNeedVisitor<AbstractUserNeed> createUserNeedVisitor) {
+            @Qualifier("createUserNeedVisitor") UserNeedVisitor<AbstractUserNeed> createUserNeedVisitor,
+            ApplicationEventPublisher eventPublisher) {
         this.userNeedRepository = userNeedRepository;
         this.matcher = matcher;
         this.indexerVisitor = indexerVisitor;
@@ -81,9 +86,18 @@ public class UserNeedService {
         this.objectMapper = objectMapper;
         this.messageProducer = messageProducer;
         this.createUserNeedVisitor = createUserNeedVisitor;
+        this.eventPublisher = eventPublisher;
     }
 
+    @Transactional
     public AbstractUserNeed createNeed(AbstractUserNeed need) {
+        AbstractUserNeed saved = userNeedRepository.save(need);
+        indexNeed(saved);
+        eventPublisher.publishEvent(new NeedPublishedEvent(this, saved));
+        return saved;
+    }
+
+    public AbstractUserNeed createNeedForAuction(AbstractUserNeed need) {
         AbstractUserNeed saved = userNeedRepository.save(need);
         indexNeed(saved);
         return saved;

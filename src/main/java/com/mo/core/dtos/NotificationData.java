@@ -3,7 +3,6 @@ package com.mo.core.dtos;
 import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.mo.core.dtos.autoPurchase.AutoPurchaseDTO;
 import com.mo.core.enums.Currency;
 
 import lombok.AllArgsConstructor;
@@ -41,6 +40,9 @@ public class NotificationData {
 	
 	@JsonProperty("user_email")
 	private String userEmail;
+	
+	@JsonProperty("user_language")
+	private String userLanguage;
 	
 	@JsonProperty("product_amount")
 	private BigDecimal productAmount;

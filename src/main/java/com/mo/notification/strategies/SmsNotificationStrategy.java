@@ -2,6 +2,7 @@ package com.mo.notification.strategies;
 
 
 import com.mo.core.dtos.NotificationData;
+import com.mo.notification.services.NotificationMessageLocalizer;
 
 import com.twilio.Twilio;
 import com.twilio.rest.api.v2010.account.Message;
@@ -26,8 +27,6 @@ public class SmsNotificationStrategy implements NotificationStrategy<Notificatio
     @Value("${notification.sms.twilio.from}")
     private String fromPhone;
 
-    private static final String PLATFORM_NAME = "Golden Business";
-
     @Override
     public void send(NotificationData payload) {
         String to = payload.getUserPhoneNumber();
@@ -37,11 +36,7 @@ public class SmsNotificationStrategy implements NotificationStrategy<Notificatio
             return;
         }
 
-        String message = "Bonjour " + (payload.getUserFullName() != null ? payload.getUserFullName() : "") + ",\n\n" +
-                "Une offre est disponible pour votre besoin " + payload.getNeedDescription() +
-                "Offre : "+ " (x" + payload.getProductQuantity() + ") " + payload.getProductName() +"prix :" + payload.getProductAmount() + " " + payload.getProductCurrency() + ".\n" +
-                "Cliquez ici pour plus de détails : " + payload.getViewDetailsLink() + "\n\n" +
-                "Merci pour votre confiance.\nL'équipe " + PLATFORM_NAME;
+        String message = NotificationMessageLocalizer.whatsappOrSmsMessage(payload);
 
         try {
             Twilio.init(accountSid, authToken);

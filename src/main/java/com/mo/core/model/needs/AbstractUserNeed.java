@@ -80,6 +80,10 @@ public abstract class AbstractUserNeed {
 
     @ToString.Include
     private String description;
+
+    @Column(name = "target_city", length = 120)
+    @JsonProperty("target_city")
+    private String targetCity;
     
 
     // Champ indispensable pour la désérialisation polymorphe avec EXISTING_PROPERTY

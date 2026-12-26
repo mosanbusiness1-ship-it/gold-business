@@ -21,7 +21,7 @@ public class EmailPendingAutoPurchaseNotificationStrategy implements Notificatio
     @Value("${notification.email.sendgrid-api-key}")
     private String sendgridApiKey;
 
-    private static final String PLATFORM_NAME = "Golden Business";
+    private static final String PLATFORM_NAME = "ODM";
 
     @Override
     public void send(ConfirmPendingTransferData payload) {

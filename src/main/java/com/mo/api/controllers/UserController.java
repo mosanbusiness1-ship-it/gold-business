@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.ArrayList;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,8 +24,10 @@ import com.mo.core.dtos.usersDtos.UpdateEmailRequest;
 import com.mo.core.dtos.usersDtos.UpdatePhoneRequest;
 import com.mo.core.dtos.usersDtos.UpdateExternalWalletIdRequest;
 import com.mo.core.dtos.usersDtos.UpdateLanguageRequest;
+import com.mo.core.dtos.usersDtos.SellerNotificationPreferenceDTO;
 import com.mo.auth.dto.UserSummaryDto;
 import com.mo.core.services.UserService;
+import com.mo.core.services.SellerNotificationPreferenceService;
 import com.mo.mappers.UserMapper;
 
 import jakarta.validation.Valid;
@@ -40,6 +41,7 @@ public class UserController {
 
     private final UserService userService;
     private final UserMapper userMapper;
+    private final SellerNotificationPreferenceService sellerNotificationPreferenceService;
 
     @GetMapping
     @PreAuthorize("hasRole('ROOT')")
@@ -121,6 +123,26 @@ public class UserController {
         response.setFullName(user.getFullName());
         response.setLanguage(user.getLanguage());
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/seller-notification-preferences")
+    @Operation(summary = "Get seller notification preferences")
+    public ResponseEntity<SellerNotificationPreferenceDTO> getSellerNotificationPreferences(
+            @PathVariable Long id, Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
+        return ResponseEntity.ok(sellerNotificationPreferenceService.get(id));
+    }
+
+    @PutMapping("/{id}/seller-notification-preferences")
+    @Operation(summary = "Update seller notification preferences")
+    public ResponseEntity<SellerNotificationPreferenceDTO> updateSellerNotificationPreferences(
+            @PathVariable Long id,
+            @Valid @RequestBody SellerNotificationPreferenceDTO request,
+            Authentication authentication) {
+        requireSelfOrRoot(id, authentication);
+        User user = userService.findById(id).orElseThrow(() ->
+                new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+        return ResponseEntity.ok(sellerNotificationPreferenceService.update(user, request));
     }
 
     private void requireSelfOrRoot(Long userId, Authentication authentication) {

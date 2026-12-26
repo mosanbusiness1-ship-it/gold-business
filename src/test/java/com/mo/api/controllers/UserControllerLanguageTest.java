@@ -3,6 +3,7 @@ package com.mo.api.controllers;
 import com.mo.auth.User;
 import com.mo.auth.dto.UserSummaryDto;
 import com.mo.core.dtos.usersDtos.UpdateLanguageRequest;
+import com.mo.core.services.SellerNotificationPreferenceService;
 import com.mo.core.services.UserService;
 import com.mo.mappers.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +27,11 @@ class UserControllerLanguageTest {
     @BeforeEach
     void setUp() {
         userService = mock(UserService.class);
-        controller = new UserController(userService, mock(UserMapper.class));
+        controller = new UserController(
+            userService,
+            mock(UserMapper.class),
+            mock(SellerNotificationPreferenceService.class)
+        );
     }
 
     @Test

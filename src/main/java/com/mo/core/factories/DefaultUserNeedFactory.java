@@ -49,35 +49,35 @@ public class DefaultUserNeedFactory implements UserNeedFactory {
 
         if (dto instanceof VehicleNeedDto vehicleDto) {
             AbstractUserNeed need = vehicleMapper.toEntity(vehicleDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
         if (dto instanceof FashionNeedDto fashionDto) {
             AbstractUserNeed need = fashionMapper.toEntity(fashionDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
         if (dto instanceof FoodNeedDto foodDto) {
             AbstractUserNeed need = foodMapper.toEntity(foodDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
         if (dto instanceof ElectronicNeedDto electronicDto) {
             AbstractUserNeed need = electronicMapper.toEntity(electronicDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
         if (dto instanceof RealEstateNeedDto realEstateDto) {
             AbstractUserNeed need = realEstateMapper.toEntity(realEstateDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
         if (dto instanceof ServiceNeedDto serviceDto) {
             AbstractUserNeed need = serviceMapper.toEntity(serviceDto);
-            need.setTechnicalSheet(dto.getTechnicalSheet());
-            return need;
+            return applyCommonFields(need, dto);
         }
 
         throw new IllegalArgumentException("Unsupported user need DTO type: " + dto.getClass().getName());
+    }
+
+    private AbstractUserNeed applyCommonFields(AbstractUserNeed need, AbstractUserNeedDto dto) {
+        need.setTechnicalSheet(dto.getTechnicalSheet());
+        need.setTargetCity(dto.getTargetCity());
+        return need;
     }
 }

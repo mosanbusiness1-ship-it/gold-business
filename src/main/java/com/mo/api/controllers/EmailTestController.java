@@ -45,7 +45,7 @@ public class EmailTestController {
     @Value("${notification.sms.twilio.from:+12314473797}")
     private String fromPhone;
 
-    private static final String PLATFORM_NAME = "Golden Business";
+    private static final String PLATFORM_NAME = "ODM";
 
 
 //    @GetMapping

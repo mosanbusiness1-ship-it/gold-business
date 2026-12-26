@@ -1,9 +1,9 @@
 package com.mo.notification.strategies;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mo.core.dtos.NotificationData;
+import com.mo.notification.services.NotificationMessageLocalizer;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,18 +13,13 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class PushNotificationStrategy implements NotificationStrategy<NotificationData> {
 
-    @Value("${notification.push.fcm.credentials-path}")
-    private String firebaseConfigPath;
-
-    private static final String PLATFORM_NAME = "Golden Business";
-
     @Override
     public void send(NotificationData payload) {
         try {
         	log.warn("[PUSH] DEBUT DU TAITEMENT DE L'ENVOIE.");
             // Exemple simple avec un titre et un corps
-            String title = PLATFORM_NAME + " - Nouvelle notification";
-            String body = "Produit: " + payload.getProductName() + " (x" + payload.getProductQuantity() + ")";
+            String title = NotificationMessageLocalizer.emailSubject(payload);
+            String body = NotificationMessageLocalizer.whatsappOrSmsMessage(payload);
 
             // Ici tu dois construire le message via l’API Firebase
             log.info("[PUSH][FCM] Titre: {}, Message: {}", title, body);

@@ -3,6 +3,7 @@ package com.mo.core.services;
 import com.mo.auth.User;
 import com.mo.core.dtos.orders.*;
 import com.mo.core.enums.*;
+import com.mo.core.events.OrderNotificationEvent;
 import com.mo.core.model.auctions.Auction;
 import com.mo.core.model.needs.AbstractUserNeed;
 import com.mo.core.model.orders.*;
@@ -11,6 +12,7 @@ import com.mo.core.model.products.AbstractProduct;
 import com.mo.core.repositories.jpa.*;
 import com.mo.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,7 @@ public class BusinessOrderService {
     private final AuctionRepository auctionRepository;
     private final OrganisationMemberRepository organisationMemberRepository;
     private final OrganisationBillingService billingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public BusinessOrder createOrder(Long buyerId, CreateOrderRequest request) {
@@ -124,7 +127,9 @@ public class BusinessOrderService {
                     .totalPrice(totalPrice)
                     .build());
         }
-        return orderRepository.save(order);
+        BusinessOrder savedOrder = orderRepository.save(order);
+        publishOrderNotification(savedOrder, "ORDER_CREATED", null, true, true, false);
+        return savedOrder;
     }
 
     @Transactional
@@ -140,7 +145,9 @@ public class BusinessOrderService {
             ensureOrganisationConfirmation(order, order.getOrganisation().getId());
         }
         evaluatePaid(order);
-        return orderRepository.save(order);
+        BusinessOrder savedOrder = orderRepository.save(order);
+        publishOrderNotification(savedOrder, "PAYMENT_DECLARED", null, true, true, true);
+        return savedOrder;
     }
 
     @Transactional
@@ -187,7 +194,10 @@ public class BusinessOrderService {
         confirmation.setReason(reason);
         confirmation.setActedAt(LocalDateTime.now());
         evaluatePaid(order);
-        return orderRepository.save(order);
+        BusinessOrder savedOrder = orderRepository.save(order);
+        String action = savedOrder.getStatus() == OrderStatus.PAID ? "PAYMENT_PAID" : "PAYMENT_PARTIALLY_CONFIRMED";
+        publishOrderNotification(savedOrder, action, reason, true, true, true);
+        return savedOrder;
     }
 
     @Transactional
@@ -219,7 +229,9 @@ public class BusinessOrderService {
         confirmation.setReason(reason);
         confirmation.setActedAt(LocalDateTime.now());
         order.setStatus(OrderStatus.PAYMENT_REJECTED);
-        return orderRepository.save(order);
+        BusinessOrder savedOrder = orderRepository.save(order);
+        publishOrderNotification(savedOrder, "PAYMENT_REJECTED", reason, true, true, true);
+        return savedOrder;
     }
 
     @Transactional
@@ -230,7 +242,9 @@ public class BusinessOrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(LocalDateTime.now());
         order.setCancellationReason(reason);
-        return orderRepository.save(order);
+        BusinessOrder savedOrder = orderRepository.save(order);
+        publishOrderNotification(savedOrder, "ORDER_CANCELLED", reason, true, true, true);
+        return savedOrder;
     }
 
     @Transactional(readOnly = true)
@@ -384,5 +398,52 @@ public class BusinessOrderService {
         if (!canAccessOrganisation(organisation, actorId)) {
             throw new IllegalArgumentException("Vous n'êtes pas autorisé à agir pour cette organisation");
         }
+    }
+
+    private void publishOrderNotification(BusinessOrder order, String action, String reason,
+                                          boolean includeBuyer, boolean includeSeller,
+                                          boolean includeOrganisation) {
+        List<OrderNotificationEvent.OrderNotificationRecipient> recipients = new ArrayList<>();
+
+        if (includeBuyer && order.getBuyer() != null) {
+            recipients.add(new OrderNotificationEvent.OrderNotificationRecipient(
+                    "BUYER",
+                    order.getBuyer().getFullName(),
+                    order.getBuyer().getEmail(),
+                    order.getBuyer().getPhoneNumber(),
+                    order.getBuyer().getLanguage()
+            ));
+        }
+
+        if (includeSeller && order.getSeller() != null) {
+            recipients.add(new OrderNotificationEvent.OrderNotificationRecipient(
+                    "SELLER",
+                    order.getSeller().getFullName(),
+                    order.getSeller().getEmail(),
+                    order.getSeller().getPhoneNumber(),
+                    order.getSeller().getLanguage()
+            ));
+        }
+
+        if (includeOrganisation && order.getOrganisation() != null) {
+            recipients.add(new OrderNotificationEvent.OrderNotificationRecipient(
+                    "ORGANISATION",
+                    order.getOrganisation().getName(),
+                    null,
+                    order.getOrganisation().getPhoneNumber(),
+                    order.getOrganisation().getOwner() != null ? order.getOrganisation().getOwner().getLanguage() : "fr"
+            ));
+        }
+
+        eventPublisher.publishEvent(new OrderNotificationEvent(
+                this,
+                order.getId(),
+                action,
+                reason,
+                order.getStatus(),
+                order.getTotalAmount(),
+                order.getCurrency(),
+                recipients
+        ));
     }
 }
