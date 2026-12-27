@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -103,17 +104,10 @@ public class UserController {
         return ResponseEntity.ok(userMapper.toDto(user));
     }
 
-    @PutMapping("/{id}/language")
+    @PutMapping("/me/language")
     @Operation(summary = "Update user preferred language", description = "Update the language tag used for this user's experience")
-    public ResponseEntity<?> updateLanguage(@PathVariable Long id, @Valid @RequestBody UpdateLanguageRequest request,
-                                             Authentication authentication) {
-        requireSelfOrRoot(id, authentication);
-        Optional<User> optionalUser = userService.findById(id);
-        if (optionalUser.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found.");
-        }
-
-        User user = optionalUser.get();
+    public ResponseEntity<?> updateLanguage(@AuthenticationPrincipal User user,
+                                             @Valid @RequestBody UpdateLanguageRequest request) {
         user.setLanguage(java.util.Locale.forLanguageTag(request.getLanguage().replace('_', '-')).toLanguageTag());
         userService.saveUser(user);
 
