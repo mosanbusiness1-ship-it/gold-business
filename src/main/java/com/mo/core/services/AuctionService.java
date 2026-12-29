@@ -63,6 +63,8 @@ public class AuctionService {
         dto.setCurrency(need != null ? need.getCurrency() : null);
         dto.setNeedDescription(need != null ? need.getDescription() : null);
         dto.setNeedQuantity(need != null ? need.getQuantity() : 0);
+        dto.setPhotoUrls(need != null ? need.getPhotoUrls() : null);
+        dto.setImageUrls(need != null ? need.getPhotoUrls() : null);
         return dto;
     }
 

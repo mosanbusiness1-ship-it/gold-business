@@ -2,6 +2,7 @@ package com.mo.core.dtos;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -72,7 +73,13 @@ private int needQuantity;
 //@JsonProperty("need_escription")
 private String needDescription;
 
+@JsonProperty("photo_urls")
+private List<String> photoUrls;
+
 @JsonProperty("technical_sheet")
 private Map<String, Object> technicalSheet;
+
+@JsonProperty("image_urls")
+private List<String> imageUrls;
 
 }
