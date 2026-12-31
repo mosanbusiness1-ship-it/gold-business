@@ -16,4 +16,6 @@ public interface OrganisationProductMetaRepository extends JpaRepository<Organis
     List<OrganisationProductMeta> findByIdProductIdAndCertifiedTrueOrderByOrganisationNameAsc(Long productId);
 
     boolean existsByIdProductIdAndCertifiedTrue(Long productId);
+
+    long countByIdOrganisationIdAndApprovalStatus(Long organisationId, com.mo.core.enums.ProductApprovalStatus approvalStatus);
 }

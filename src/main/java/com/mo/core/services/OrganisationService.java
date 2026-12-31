@@ -1512,4 +1512,27 @@ public class OrganisationService {
            .map(this::toInvitationDto)
            .toList();
    }
+
+   // STATISTICS
+    @Transactional(readOnly = true)
+    public long getApprovedProductsCount(Long organisationId) {
+        organisationRepository.findById(organisationId)
+            .orElseThrow(() -> new OrganisationNotFoundException(organisationId));
+
+        return productMetaRepository.countByIdOrganisationIdAndApprovalStatus(
+            organisationId,
+            ProductApprovalStatus.APPROVED
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public long getApproveRequestProductsCount(Long organisationId) {
+        organisationRepository.findById(organisationId)
+            .orElseThrow(() -> new OrganisationNotFoundException(organisationId));
+
+        return productMetaRepository.countByIdOrganisationIdAndApprovalStatus(
+            organisationId,
+            ProductApprovalStatus.PENDING
+        );
+    }
 }

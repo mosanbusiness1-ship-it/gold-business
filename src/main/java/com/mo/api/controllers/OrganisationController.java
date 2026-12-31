@@ -1588,4 +1588,24 @@ public class OrganisationController {
 
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/{orgId}/approved-products/count")
+    @PreAuthorize("permitAll()")
+    @Operation(summary = "Count approved organisation products", description = "Return the number of products approved by the organisation")
+    public ResponseEntity<Map<String, Long>> getApprovedProductsCount(@PathVariable Long orgId) {
+        long count = organisationService.getApprovedProductsCount(orgId);
+        Map<String, Long> response = new LinkedHashMap<>();
+        response.put("approved_product_count", count);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{orgId}/approve-request-products/count")
+    @PreAuthorize("@organisationSecurity.isAdminOfOrganisation(authentication, #orgId)")
+    @Operation(summary = "Count organisation product approval requests", description = "Return the number of pending products awaiting approval by an organisation administrator")
+    public ResponseEntity<Map<String, Long>> getApproveRequestProductsCount(@PathVariable Long orgId) {
+        long count = organisationService.getApproveRequestProductsCount(orgId);
+        Map<String, Long> response = new LinkedHashMap<>();
+        response.put("approve_request_product_count", count);
+        return ResponseEntity.ok(response);
+    }
 }
