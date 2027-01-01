@@ -753,6 +753,15 @@ public class OrganisationController {
         return ResponseEntity.ok(stats);
     }
 
+    @GetMapping("/{orgId}/approved-products/count")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
+    @Operation(summary = "Count published organisation products",
+               description = "Count products with no moderation metadata or an APPROVED moderation status")
+    public ResponseEntity<Map<String, Long>> getApprovedProductsCount(@PathVariable Long orgId) {
+        long count = organisationService.getApprovedProductsCount(orgId);
+        return ResponseEntity.ok(Map.of("approved_product_count", count));
+    }
+
     // EXCEPTION HANDLER
     @ExceptionHandler({EntityNotFoundException.class, IllegalArgumentException.class})
     public ResponseEntity<String> handleBadRequests(Exception ex) {

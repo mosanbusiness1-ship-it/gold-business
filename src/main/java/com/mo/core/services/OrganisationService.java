@@ -1489,6 +1489,14 @@ public class OrganisationService {
         return organisationRepository.save(organisation);
     }
 
+    @Transactional(readOnly = true)
+    public long getApprovedProductsCount(Long organisationId) {
+        if (!organisationRepository.existsById(organisationId)) {
+            throw new EntityNotFoundException("Organisation not found");
+        }
+        return productMetaRepository.countPublishedProducts(organisationId, ProductApprovalStatus.APPROVED);
+    }
+
     public List<com.mo.core.dtos.OrganisationInvitationDTO> getInvitationsForUser(String email) {
        if (email == null || email.isBlank()) {
            return List.of();
