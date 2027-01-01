@@ -21,13 +21,14 @@ public interface OrganisationProductMetaRepository extends JpaRepository<Organis
 
     long countByIdOrganisationIdAndApprovalStatus(Long organisationId, com.mo.core.enums.ProductApprovalStatus approvalStatus);
 
-    @Query("select count(product) from Organisation organisation join organisation.products product "
-            + "where organisation.id = :organisationId and product.enabled = true and ("
-            + "not exists (select meta from OrganisationProductMeta meta "
-            + "where meta.organisation.id = organisation.id and meta.product.id = product.id) "
-            + "or exists (select approvedMeta from OrganisationProductMeta approvedMeta "
-            + "where approvedMeta.organisation.id = organisation.id and approvedMeta.product.id = product.id "
-            + "and approvedMeta.approvalStatus = :approvedStatus))")
+    @Query(value = "select count(distinct p.id) "
+            + "from organisation o "
+            + "join organisation_product op on op.organisation_id = o.id "
+            + "join abstract_product p on p.id = op.product_id "
+            + "left join organisation_product_meta meta "
+            + "on meta.organisation_id = o.id and meta.product_id = p.id "
+            + "where o.id = :organisationId and p.enabled = true "
+            + "and (meta.product_id is null or meta.approval_status = :approvedStatus)", nativeQuery = true)
     long countPublishedProducts(@Param("organisationId") Long organisationId,
                                 @Param("approvedStatus") com.mo.core.enums.ProductApprovalStatus approvedStatus);
 }
