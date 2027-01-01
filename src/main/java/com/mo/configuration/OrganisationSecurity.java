@@ -40,6 +40,11 @@ public class OrganisationSecurity {
                 .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable"));
     }
 
+    private boolean isAuthenticatedUser(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getName());
+    }
+
     private boolean hasOrgPermission(Authentication authentication, Long organisationId, Set<String> allowedRoles) {
         User user = getAuthenticatedUser(authentication);
         log.debug("OrganisationSecurity.hasOrgPermission: userId={}, organisationId={}, allowedRoles={}", user.getId(), organisationId, allowedRoles);
@@ -101,58 +106,61 @@ public class OrganisationSecurity {
         return isOwnerOrAdmin;
     }
 
-    public boolean isAllowedToAddProduct(Authentication authentication, Long organisationId) {
-        User user = getAuthenticatedUser(authentication);
+    public boolean canViewOrganisation(Authentication authentication, Long organisationId) {
         Organisation org = organisationService.getOrganisationById(organisationId)
                 .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
+        if (org.getVisibility() != OrganisationVisibility.PRIVATE) {
+            return true;
+        }
+        if (!isAuthenticatedUser(authentication)) {
+            return false;
+        }
+        User user = getAuthenticatedUser(authentication);
+        return membershipService.isMember(user.getId(), organisationId);
+    }
 
-        // Toute organisation publique est ouverte à la publication pour tout utilisateur connecté.
+    public boolean isAllowedToAddProduct(Authentication authentication, Long organisationId) {
+        if (!isAuthenticatedUser(authentication)) {
+            return false;
+        }
+        Organisation org = organisationService.getOrganisationById(organisationId)
+                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
         if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
             return true;
         }
-
-        // Les organisations protégées et privées limitent la publication aux membres autorisés.
+        User user = getAuthenticatedUser(authentication);
         if (!membershipService.isMember(user.getId(), organisationId)) {
             return false;
         }
-
-        if (org.isRestrictedToAdminsOnly()) {
-            return isAdminOfOrganisation(authentication, organisationId);
-        }
-
-        return hasOrgPermission(authentication, organisationId, Set.of("ADMIN", "OWNER", "SELLER"));
+        return !org.isRestrictedToAdminsOnly() || isAdminOfOrganisation(authentication, organisationId);
     }
 
     public boolean canPublishNeed(Authentication authentication, Long organisationId) {
-        User user = getAuthenticatedUser(authentication);
-        Organisation org = organisationService.getOrganisationById(organisationId)
-                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
-
-        // Toute organisation publique permet la publication à tout utilisateur connecté.
-        if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
-            return true;
-        }
-
-        // Organisation protégée ou privée : uniquement les membres autorisés.
-        if (!membershipService.isMember(user.getId(), organisationId)) {
+        if (!isAuthenticatedUser(authentication)) {
             return false;
         }
-
-        if (org.isRestrictedToAdminsOnly()) {
-            return isAdminOfOrganisation(authentication, organisationId);
-        }
-
-        return hasOrgPermission(authentication, organisationId, Set.of("ADMIN", "OWNER", "SELLER"));
-    }
-    
-    public boolean canAccessProducts(Authentication authentication, Long organisationId) {
         Organisation org = organisationService.getOrganisationById(organisationId)
-            .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
-
+                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
         if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
             return true;
         }
+        User user = getAuthenticatedUser(authentication);
+        return membershipService.isMember(user.getId(), organisationId);
+    }
 
+    public boolean canCreateAuction(Authentication authentication, Long organisationId) {
+        return canPublishNeed(authentication, organisationId);
+    }
+
+    public boolean canAccessProducts(Authentication authentication, Long organisationId) {
+        Organisation org = organisationService.getOrganisationById(organisationId)
+                .orElseThrow(() -> new EntityNotFoundException("Organisation introuvable"));
+        if (org.getVisibility() == OrganisationVisibility.PUBLIC) {
+            return true;
+        }
+        if (!isAuthenticatedUser(authentication)) {
+            return false;
+        }
         User user = getAuthenticatedUser(authentication);
         return membershipService.isMember(user.getId(), organisationId);
     }

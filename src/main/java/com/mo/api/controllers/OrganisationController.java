@@ -2,6 +2,7 @@ package com.mo.api.controllers;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -11,6 +12,8 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -47,7 +50,6 @@ import com.mo.core.dtos.organisationsDtos.EscrowTransactionDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteeClaimRequestDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteeClaimResolveRequestDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationDTO;
-import com.mo.core.dtos.organisationsDtos.OrganisationCertifierDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationProductScoreRequest;
 import com.mo.core.dtos.organisationsDtos.OrganisationStats;
 import com.mo.core.dtos.organisationsDtos.OrganisationWithProductsDTO;
@@ -63,6 +65,7 @@ import com.mo.core.model.needs.AbstractUserNeed;
 import com.mo.core.model.organisations.Organisation;
 import com.mo.core.model.products.AbstractProduct;
 import com.mo.core.services.OrganisationService;
+import com.mo.configuration.OrganisationSecurity;
 
 import com.mo.core.services.OrganisationMembershipService;
 import com.mo.core.services.ProductService;
@@ -118,6 +121,7 @@ public class OrganisationController {
     private final com.mo.core.services.WebhookService webhookService;
     
     private final OrganisationMembershipService organisationMembershipService;
+    private final OrganisationSecurity organisationSecurity;
     
     private final CreateOrganisationResponseMapper createOrganisationResponseMapper;
     
@@ -199,10 +203,11 @@ public class OrganisationController {
     @Operation(summary = "List verified organisations", description = "Return a paginated list of verified organisations")
     public ResponseEntity<Page<CreateOrganisationResponseDTO>> getVerifiedOrganisations(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication) {
         log.info("GET /api/organisations/verified called: page={}, size={}", page, size);
         try {
-            Page<Organisation> organisations = organisationService.getVerifiedOrganisations(page, size);
+            Page<Organisation> organisations = getVisibleVerifiedOrganisations(authentication, page, size);
             log.info("GET /api/organisations/verified success: totalElements={}, totalPages={}",
                     organisations.getTotalElements(), organisations.getTotalPages());
             return ResponseEntity.ok(organisations.map(createOrganisationResponseMapper::toDto));
@@ -212,14 +217,29 @@ public class OrganisationController {
         }
     }
 
+    private Page<Organisation> getVisibleVerifiedOrganisations(Authentication authentication, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size);
+        List<Organisation> visible = organisationService.getAllOrganisations().stream()
+                .filter(Organisation::isVerified)
+                .filter(org -> organisationSecurity.canViewOrganisation(authentication, org.getId()))
+                .sorted(Comparator.comparing(Organisation::getCreatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+        int fromIndex = (int) Math.min((long) page * size, visible.size());
+        int toIndex = Math.min(fromIndex + size, visible.size());
+        return new PageImpl<>(visible.subList(fromIndex, toIndex), pageable, visible.size());
+    }
+
     // List of organisations accessible to everyone
     @GetMapping("/all")
     @PreAuthorize("permitAll()")
     @Operation(summary = "List organisations", description = "Return all organisations visible to the caller")
-    public ResponseEntity<List<CreateOrganisationResponseDTO>> getAll(){
+    public ResponseEntity<List<CreateOrganisationResponseDTO>> getAll(Authentication authentication){
         log.info("GET /api/organisations/all called");
         try {
-            List<Organisation> orgs = organisationService.getAllOrganisations();
+            List<Organisation> orgs = organisationService.getAllOrganisations().stream()
+                    .filter(org -> organisationSecurity.canViewOrganisation(authentication, org.getId()))
+                    .toList();
             log.info("GET /api/organisations/all success: count={}", orgs.size());
             List<CreateOrganisationResponseDTO> orgDtos = new ArrayList<>();
             orgs.forEach(org -> {
@@ -236,7 +256,7 @@ public class OrganisationController {
 
     // Get an organisation: protected
     @GetMapping("/{id}")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #id)")
     @Operation(summary = "Get organisation", description = "Return a single organisation by ID for authorized users")
     public ResponseEntity<Organisation> getOrganisation(@PathVariable Long id) {
         return organisationService.getOrganisationById(id)
@@ -245,7 +265,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/with-products")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation with paginated products", description = "Return one organisation and its paginated product list in a single payload")
     public ResponseEntity<Map<String, Object>> getOrganisationWithProducts(
             @PathVariable Long orgId,
@@ -291,7 +311,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/with-auctions")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation with paginated auctions", description = "Return one organisation and the auctions linked to it through its needs in a single payload")
     public ResponseEntity<Map<String, Object>> getOrganisationWithAuctions(
             @PathVariable Long orgId,
@@ -346,7 +366,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/with-needs")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation with paginated needs", description = "Return one organisation and the needs attached to it in a single payload")
     public ResponseEntity<Map<String, Object>> getOrganisationWithNeeds(
             @PathVariable Long orgId,
@@ -478,8 +498,10 @@ public class OrganisationController {
     @GetMapping("/roots")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get root organisations", description = "Return top-level organisations with no parent")
-    public ResponseEntity<List<Organisation>> getRootOrganisations() {
-        List<Organisation> roots = organisationService.getRootOrganisations();
+    public ResponseEntity<List<Organisation>> getRootOrganisations(Authentication authentication) {
+        List<Organisation> roots = organisationService.getRootOrganisations().stream()
+                .filter(org -> organisationSecurity.canViewOrganisation(authentication, org.getId()))
+                .toList();
         return ResponseEntity.ok(roots);
     }
 
@@ -489,10 +511,11 @@ public class OrganisationController {
     @Operation(summary = "Get verified organisations by page/limit", description = "Return a page of verified organisations; specify page and limit")
     public ResponseEntity<org.springframework.data.domain.Page<CreateOrganisationResponseDTO>> getVerifiedOrganisationsLimit(
             @RequestParam(required = false, defaultValue = "0") int page,
-            @RequestParam(required = false, defaultValue = "10") int limit) {
+            @RequestParam(required = false, defaultValue = "10") int limit,
+            Authentication authentication) {
         log.info("GET /api/organisations/verified/limit called: page={}, limit={}", page, limit);
         try {
-            org.springframework.data.domain.Page<Organisation> organisations = organisationService.getVerifiedOrganisations(page, limit);
+            org.springframework.data.domain.Page<Organisation> organisations = getVisibleVerifiedOrganisations(authentication, page, limit);
             log.info("GET /api/organisations/verified/limit success: totalElements={}, totalPages={}",
                     organisations.getTotalElements(), organisations.getTotalPages());
             return ResponseEntity.ok(organisations.map(createOrganisationResponseMapper::toDto));
@@ -662,7 +685,7 @@ public class OrganisationController {
 
 
     @GetMapping("/{orgId}/products")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation products", description = "Return the paginated list of products for the organisation using DTO mapping")
     public ResponseEntity<?> getOrganisationProducts(
             @PathVariable Long orgId,
@@ -705,15 +728,6 @@ public class OrganisationController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/products/{productId}/certifiers")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Get product certifying organisations",
-               description = "Return the organisations that currently certify this product")
-    public ResponseEntity<List<OrganisationCertifierDTO>> getProductCertifyingOrganisations(
-            @PathVariable Long productId) {
-        return ResponseEntity.ok(organisationService.getProductCertifyingOrganisations(productId));
-    }
-
     // SEARCH AND STATISTICS
     @GetMapping("/search")
     @PreAuthorize("permitAll()")
@@ -724,12 +738,15 @@ public class OrganisationController {
             @RequestParam(required = false) Long minProductCount) {
         OrganisationSearchCriteria criteria = 
                 new OrganisationSearchCriteria(name, type, minProductCount);
-        List<Organisation> results = organisationService.searchOrganisations(criteria);
+        List<Organisation> results = organisationService.searchOrganisations(criteria).stream()
+                .filter(org -> organisationSecurity.canViewOrganisation(
+                        SecurityContextHolder.getContext().getAuthentication(), org.getId()))
+                .toList();
         return ResponseEntity.ok(results);
     }
 
     @GetMapping("/{id}/stats")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #id)")
     @Operation(summary = "Get organisation stats", description = "Return aggregated statistics for the organisation")
     public ResponseEntity<OrganisationStats> getOrganisationStats(@PathVariable Long id) {
         OrganisationStats stats = organisationService.getOrganisationStats(id);
@@ -791,7 +808,7 @@ public class OrganisationController {
      * GET /api/organisations/{orgId}/reviews - List reviews for the organisation
      */
     @GetMapping("/{orgId}/reviews")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "List organisation reviews",
                description = "List customer reviews for an organisation, optionally only verified purchases",
                responses = {@ApiResponse(responseCode = "200", description = "OK")})
@@ -820,7 +837,7 @@ public class OrganisationController {
      * GET /api/organisations/{orgId}/ratings - Get rating summary
      */
     @GetMapping("/{orgId}/ratings")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get rating summary",
                description = "Retrieve aggregated rating summary for the organisation",
                responses = {@ApiResponse(responseCode = "200", description = "OK")})
@@ -1226,7 +1243,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/needs")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation needs",
                description = "Retrieve paginated list of needs for the specified organisation",
                responses = {@ApiResponse(responseCode = "200", description = "OK")})
@@ -1294,7 +1311,7 @@ public class OrganisationController {
      * POST /api/organisations/{orgId}/auctions - Create an auction for the organisation
      */
     @PostMapping("/{orgId}/auctions")
-    @PreAuthorize("@organisationSecurity.isOwnerOrAdmin(authentication, #orgId)")
+    @PreAuthorize("@organisationSecurity.canCreateAuction(authentication, #orgId)")
     @Operation(summary = "Create auction",
                description = "Create a new auction for the organisation, attached to a specific need",
                requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -1433,7 +1450,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/terms")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     public ResponseEntity<?> getTerms(@PathVariable Long orgId) {
         return ResponseEntity.ok(organisationPolicyService.getTerms(orgId));
     }
@@ -1484,7 +1501,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/benefits")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     public ResponseEntity<?> getBenefits(@PathVariable Long orgId) {
         return ResponseEntity.ok(organisationPolicyService.getBenefits(orgId));
     }
@@ -1559,7 +1576,7 @@ public class OrganisationController {
     }
 
     @GetMapping("/{orgId}/auctions")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("@organisationSecurity.canViewOrganisation(authentication, #orgId)")
     @Operation(summary = "Get organisation auctions",
                description = "Return all auctions linked to needs belonging to the organisation")
     public ResponseEntity<?> getOrganisationAuctions(@PathVariable Long orgId) {
@@ -1586,26 +1603,6 @@ public class OrganisationController {
         response.put("totalElements", auctionDtos.size());
         response.put("content", auctionDtos);
 
-        return ResponseEntity.ok(response);
-    }
-
-    @GetMapping("/{orgId}/approved-products/count")
-    @PreAuthorize("permitAll()")
-    @Operation(summary = "Count approved organisation products", description = "Return the number of products approved by the organisation")
-    public ResponseEntity<Map<String, Long>> getApprovedProductsCount(@PathVariable Long orgId) {
-        long count = organisationService.getApprovedProductsCount(orgId);
-        Map<String, Long> response = new LinkedHashMap<>();
-        response.put("approved_product_count", count);
-        return ResponseEntity.ok(response);
-    }
-
-    @GetMapping("/{orgId}/approve-request-products/count")
-    @PreAuthorize("@organisationSecurity.isAdminOfOrganisation(authentication, #orgId)")
-    @Operation(summary = "Count organisation product approval requests", description = "Return the number of pending products awaiting approval by an organisation administrator")
-    public ResponseEntity<Map<String, Long>> getApproveRequestProductsCount(@PathVariable Long orgId) {
-        long count = organisationService.getApproveRequestProductsCount(orgId);
-        Map<String, Long> response = new LinkedHashMap<>();
-        response.put("approve_request_product_count", count);
         return ResponseEntity.ok(response);
     }
 }

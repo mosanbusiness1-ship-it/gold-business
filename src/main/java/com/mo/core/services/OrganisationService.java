@@ -23,7 +23,6 @@ import com.mo.core.dtos.organisationsDtos.OrganisationReviewDTO;
 import com.mo.core.dtos.organisationsDtos.GuaranteePolicyDTO;
 import com.mo.core.dtos.organisationsDtos.CommissionConfigDTO;
 import com.mo.core.dtos.organisationsDtos.OrganisationProductMetaDTO;
-import com.mo.core.dtos.organisationsDtos.OrganisationCertifierDTO;
 import com.mo.core.enums.MemberStatus;
 import com.mo.core.enums.MemberType;
 import com.mo.core.enums.OrganisationStatus;
@@ -40,6 +39,7 @@ import com.mo.core.model.organisations.OrganisationMember;
 import com.mo.core.model.organisations.OrganisationMemberId;
 import com.mo.core.model.organisations.OrganisationInvitation;
 import com.mo.core.model.organisations.OrganisationProductMeta;
+import com.mo.core.model.organisations.OrganisationRatingSummary;
 import com.mo.core.model.organisations.GuaranteePolicy;
 import com.mo.core.model.organisations.CommissionTransaction;
 import com.mo.core.model.products.AbstractProduct;
@@ -434,7 +434,15 @@ public class OrganisationService {
         double avg = reviews.stream().mapToInt(OrganisationProductReview::getOrgScore).average().orElse(0.0);
         int count = reviews.size();
 
-        ratingSummaryRepository.upsertProductReviewSummary(organisationId, avg, count);
+        OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
+            .orElseGet(() -> OrganisationRatingSummary.builder()
+                .organisationId(organisationId)
+                .organisation(organisation)
+                .build());
+
+        summary.setAverageOrgScore(avg);
+        summary.setTotalProductsScored(count);
+        ratingSummaryRepository.save(summary);
 
         return saved;
     }
@@ -447,9 +455,14 @@ public class OrganisationService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getOrganisationRatingSummary(Long organisationId) {
-        if (!organisationRepository.existsById(organisationId)) {
-            throw new EntityNotFoundException("Organisation not found");
-        }
+        Organisation organisation = organisationRepository.findById(organisationId)
+            .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+
+        OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
+            .orElseGet(() -> OrganisationRatingSummary.builder()
+                .organisationId(organisationId)
+                .organisation(organisation)
+                .build());
 
         List<OrganisationReview> reviews = organisationReviewRepository.findByOrganisationId(organisationId);
         double averageCustomerScore = reviews.stream()
@@ -466,6 +479,13 @@ public class OrganisationService {
         int totalProductsScored = organisationProductReviews.size();
         int totalCustomerReviews = reviews.size();
         int verifiedPurchaseReviews = (int) reviews.stream().filter(OrganisationReview::isVerifiedPurchase).count();
+
+        summary.setAverageCustomerScore(averageCustomerScore);
+        summary.setAverageOrgScore(averageOrgScore);
+        summary.setTotalProductsScored(totalProductsScored);
+        summary.setTotalCustomerReviews(totalCustomerReviews);
+        summary.setVerifiedPurchaseReviews(verifiedPurchaseReviews);
+        ratingSummaryRepository.save(summary);
 
         return Map.of(
             "organisationId", organisationId,
@@ -486,17 +506,6 @@ public class OrganisationService {
         if (!removed) {
             throw new IllegalStateException("Product not found in organisation");
         }
-
-        productMetaRepository.findByIdOrganisationIdAndIdProductId(organisationId, productId)
-            .filter(OrganisationProductMeta::isCertified)
-            .ifPresent(meta -> {
-                meta.setCertified(false);
-                productMetaRepository.save(meta);
-                productRepository.findById(productId).ifPresent(product -> {
-                    product.setCertified(productMetaRepository.existsByIdProductIdAndCertifiedTrue(productId));
-                    productRepository.save(product);
-                });
-            });
         
         return organisationRepository.save(organisation);
     }
@@ -1062,16 +1071,20 @@ public class OrganisationService {
 	        .average()
 	        .orElse(0.0);
 	    
-        int verifiedPurchaseReviews = (int) reviews.stream()
-            .filter(OrganisationReview::isVerifiedPurchase)
-            .count();
-
-        // Atomic PostgreSQL upsert avoids merge/update races for the assigned @MapsId key.
-        ratingSummaryRepository.upsertCustomerReviewSummary(
-            organisationId,
-            averageRating,
-            reviews.size(),
-            verifiedPurchaseReviews);
+	    Organisation organisation = organisationRepository.findById(organisationId)
+	        .orElseThrow(() -> new EntityNotFoundException("Organisation not found"));
+	    
+	    OrganisationRatingSummary summary = ratingSummaryRepository.findById(organisationId)
+	        .orElseGet(() -> OrganisationRatingSummary.builder()
+	            .organisationId(organisationId)
+	            .organisation(organisation)
+	            .build());
+	    
+	    summary.setAverageCustomerScore(averageRating);
+	    summary.setTotalCustomerReviews(reviews.size());
+	    summary.setVerifiedPurchaseReviews((int) reviews.stream().filter(OrganisationReview::isVerifiedPurchase).count());
+	    
+	    ratingSummaryRepository.save(summary);
 	}
 
         /**
@@ -1321,36 +1334,9 @@ public class OrganisationService {
 	        throw new IllegalStateException("Product is not part of this organisation");
 	    }
 
-
-        OrganisationProductMeta meta = productMetaRepository
-            .findByIdOrganisationIdAndIdProductId(organisationId, productId)
-            .orElseGet(() -> OrganisationProductMeta.builder()
-                .id(new com.mo.core.model.organisations.OrganisationProductMetaId(organisationId, productId))
-                .organisation(organisation)
-                .product(product)
-                .build());
-        meta.setCertified(certified);
-        productMetaRepository.save(meta);
-
-        product.setCertified(productMetaRepository.existsByIdProductIdAndCertifiedTrue(productId));
-        return productRepository.save(product);
+	    product.setCertified(certified);
+	    return productRepository.save(product);
 	}
-
-    @Transactional(readOnly = true)
-    public List<OrganisationCertifierDTO> getProductCertifyingOrganisations(Long productId) {
-        productRepository.findById(productId)
-            .orElseThrow(() -> new EntityNotFoundException("Product not found"));
-
-        return productMetaRepository.findByIdProductIdAndCertifiedTrueOrderByOrganisationNameAsc(productId)
-            .stream()
-            .map(meta -> meta.getOrganisation())
-            .map(organisation -> new OrganisationCertifierDTO(
-                organisation.getId(),
-                organisation.getName(),
-                organisation.getLogoUrl(),
-                organisation.getType()))
-            .toList();
-    }
 
 	public List<com.mo.core.dtos.OrganisationInvitationDTO> getOrganisationInvitations(Long organisationId) {
        Organisation organisation = organisationRepository.findById(organisationId)
@@ -1512,27 +1498,4 @@ public class OrganisationService {
            .map(this::toInvitationDto)
            .toList();
    }
-
-   // STATISTICS
-    @Transactional(readOnly = true)
-    public long getApprovedProductsCount(Long organisationId) {
-        organisationRepository.findById(organisationId)
-            .orElseThrow(() -> new OrganisationNotFoundException(organisationId));
-
-        return productMetaRepository.countByIdOrganisationIdAndApprovalStatus(
-            organisationId,
-            ProductApprovalStatus.APPROVED
-        );
-    }
-
-    @Transactional(readOnly = true)
-    public long getApproveRequestProductsCount(Long organisationId) {
-        organisationRepository.findById(organisationId)
-            .orElseThrow(() -> new OrganisationNotFoundException(organisationId));
-
-        return productMetaRepository.countByIdOrganisationIdAndApprovalStatus(
-            organisationId,
-            ProductApprovalStatus.PENDING
-        );
-    }
 }
