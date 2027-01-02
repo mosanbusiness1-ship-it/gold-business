@@ -30,5 +30,5 @@ public interface OrganisationProductMetaRepository extends JpaRepository<Organis
             + "where o.id = :organisationId and p.enabled = true "
             + "and (meta.product_id is null or meta.approval_status = :approvedStatus)", nativeQuery = true)
     long countPublishedProducts(@Param("organisationId") Long organisationId,
-                                @Param("approvedStatus") com.mo.core.enums.ProductApprovalStatus approvedStatus);
+                                @Param("approvedStatus") String approvedStatus);
 }

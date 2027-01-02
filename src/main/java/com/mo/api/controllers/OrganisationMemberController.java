@@ -251,9 +251,8 @@ public class OrganisationMemberController {
         Organisation org = organisationService.findById(organisationId);
         policyService.ensureRequiredTermsAccepted(org.getId(), user.getId());
 
-        // Only PUBLIC organisations can be joined without an invitation.
-        // PROTECTED and PRIVATE require an invitation/token.
-        if (org.getVisibility() == OrganisationVisibility.PRIVATE || org.getVisibility() == OrganisationVisibility.PROTECTED) {
+        // PRIVATE organisations require an invitation token. PUBLIC and PROTECTED can be joined by organisationId.
+        if (org.getVisibility() == OrganisationVisibility.PRIVATE) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Joining this organisation requires an invitation token.");
         }
 

@@ -1494,7 +1494,7 @@ public class OrganisationService {
         if (!organisationRepository.existsById(organisationId)) {
             throw new EntityNotFoundException("Organisation not found");
         }
-        return productMetaRepository.countPublishedProducts(organisationId, ProductApprovalStatus.APPROVED);
+        return productMetaRepository.countPublishedProducts(organisationId, ProductApprovalStatus.APPROVED.name());
     }
 
     public List<com.mo.core.dtos.OrganisationInvitationDTO> getInvitationsForUser(String email) {
